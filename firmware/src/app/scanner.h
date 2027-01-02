@@ -53,6 +53,15 @@
  *   - scanner_skip: leave the channel now, skipped for a while (the UI
  *     uses it for a call the decoder flags encrypted: never decoded).
  *
+ * Several lists at once (#293): the lists and the built-in sets that are
+ * ON go into one struct scanner_list, a part each (struct scanner_from:
+ * its channels, its groups, its times), and are scanned as one pass.
+ * Each part keeps its own groups, lockouts and SET times; the priority
+ * channel is the first usable one of them all. A channel that is in two
+ * parts (the same frequency, mode and code) is scanned once: as the first
+ * part's whose group of it is on; locked out in one of them, it is not
+ * scanned while that one is on.
+ *
  * The heard log: a CSV line for each reception (scanner_log_line), see
  * SCNR_LOG_HEAD. */
 #ifndef SCANNER_H
@@ -62,7 +71,14 @@
 #include "scan_look.h"
 
 #define SCNR_MAX_CH     200             /* channels in a list */
-#define SCNR_GROUPS     8
+#define SCNR_GROUPS     8               /* ... and its groups */
+#define SCNR_LISTS      9               /* lists: SCANNER.CSV and eight more */
+#define SCNR_LIST_NAME  8               /* NAME of NAME.CSV */
+#define SCNR_LIST_FIRST "SCANNER"       /* the first list's */
+#define SCNR_LISTS_CH   600             /* channels in all the lists that are on */
+#define SCNR_ALL_CH     700             /* ... and the built-in sets' named ones */
+#define SCNR_ALL_GROUPS 96              /* nine lists' eight, and the sets' */
+#define SCNR_FROMS      16              /* parts: the lists, then the sets (scanner_sets.h) */
 #define SCNR_NAME       16
 #define SCNR_GNAME      10
 #define SCNR_LINE       160             /* a file line's bytes kept; longer: skipped */
@@ -83,6 +99,7 @@
 #define SCNR_LOCK  2
 #define SCNR_AUTO  4                    /* MODE AUTO: mode is the digital one found (or tried) last */
 #define SCNR_ANALOG 8                   /* ... none synced last time: tuned in FM (scanner_ch_mode) */
+#define SCNR_TWIN  16                   /* another part has the same channel (scanner_list_twins) */
 
 /* AUTO channels: while the squelch is open the decoders are tried in
  * turn (scanner_detect), each SCNR_TRY_MS from when the radio is in its
@@ -124,7 +141,7 @@ struct scanner_cfg {
 /* a run of channels a step apart, worked out as the scan comes to them
  * (a band of hundreds takes no room in ch[]): each named by its frequency.
  * step3 is the step in thirds of a hertz, so 8.33 kHz (25/3) is exact */
-#define SCNR_BANDS   6
+#define SCNR_BANDS   16                 /* every set of a region at once: 14 */
 #define SCNR_BAND_CH 2400               /* channels in all a list's bands: 118-137 MHz at 8.33 kHz fits */
 struct scanner_band {
     uint32_t lo, step3;
@@ -133,19 +150,36 @@ struct scanner_band {
     uint8_t group;
 };
 
+/* one part of a list made of several: a list of the card's, or a set */
+struct scanner_from {
+    char name[12];                      /* "FIRE", "2 m FM": for the screen */
+    uint8_t id;                         /* the caller's number for it */
+    uint8_t g0, n_g;                    /* its groups: group[g0] and on */
+    uint16_t c0, n_c;                   /* its channels written out: ch[c0] and on */
+    uint16_t n;                         /* all its channels, its bands' too */
+    uint16_t bad;                       /* its lines skipped */
+    uint16_t list_sig, group_sig;       /* as read (struct scanner_keep) */
+    struct scanner_cfg cfg;             /* its times */
+};
+
 /* n channels: first those written out (ch[], all of them when there is no
  * band), then the bands' one after another */
 struct scanner_list {
-    struct scanner_ch ch[SCNR_MAX_CH];
+    struct scanner_ch ch[SCNR_ALL_CH];
     struct scanner_band band[SCNR_BANDS];
     int n_bands;
     uint8_t band_lock[(SCNR_BAND_CH + 7) / 8];  /* the bands' channels locked out, a bit each */
+    uint8_t band_twin[(SCNR_BAND_CH + 7) / 8];  /* ... and those ch[] has too */
     struct scanner_ch band_ch;          /* the one scanner_cur gave last */
-    uint16_t code[SCNR_MAX_CH];         /* each channel's code, 0 any */
+    uint16_t code[SCNR_ALL_CH];         /* each channel's code, 0 any */
     struct scanner_cfg cfg;             /* the defaults and the file's SET lines */
     int n;
-    char group[SCNR_GROUPS][SCNR_GNAME + 1];
+    char group[SCNR_ALL_GROUPS][SCNR_GNAME + 1];
     int n_groups;
+    int c0, g0;                         /* where the part being filled begins */
+    struct scanner_from from[SCNR_FROMS];
+    int n_from;                         /* 0: one list, not made of parts */
+    uint8_t group_from[SCNR_ALL_GROUPS];        /* each group's part */
     int rows;                           /* lines with a channel on them, good or bad */
     int bad;                            /* of them skipped */
     int n_first;
@@ -167,6 +201,8 @@ void scanner_list_clear(struct scanner_list *l);
 /* @l emptied, then ready for the file; @can_tune: 1 for a frequency the
  * receiver covers (radio_can_tune) */
 void scanner_rd_init(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz));
+/* the same, @l not emptied: a list after what is in it (scanner_from_begin) */
+void scanner_rd_more(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz));
 void scanner_rd_feed(struct scanner_rd *rd, const char *p, int n);
 void scanner_rd_end(struct scanner_rd *rd);         /* the last line without a line end */
 /* the memory channels (memory_get, MEM_N of them) in the modes a scanner
@@ -187,8 +223,23 @@ struct scanner_src {
     uint32_t lo, hi, step3;             /* the band's; lo 0: none given yet */
 };
 
+/* A list made of parts: scanner_list_clear, then for each part
+ * scanner_from_begin, its channels (scanner_rd_more, scanner_ch_add) and
+ * scanner_from_end; the bands after all of them, each with l->g0 its
+ * part's (scanner_sets_add); then scanner_list_twins once. _begin: 0, or
+ * -1 with SCNR_FROMS there already; _drop instead of _end: as if it had
+ * not begun (its file could not be read through). */
+int scanner_from_begin(struct scanner_list *l, int id, const char *name);
+void scanner_from_end(struct scanner_list *l);
+void scanner_from_drop(struct scanner_list *l);
+/* the channels two parts have, marked: how many there are too many */
+int scanner_list_twins(struct scanner_list *l);
+/* the part with the caller's number @id, or the one group @g is of: or 0 */
+const struct scanner_from *scanner_from_id(const struct scanner_list *l, int id);
+const struct scanner_from *scanner_from_group(const struct scanner_list *l, int g);
+
 /* a group of @l named @g (capitals, cut; "" OTHER), made if new: its
- * number, or -1 with SCNR_GROUPS there already */
+ * number, or -1 with SCNR_GROUPS there already (in the part being filled) */
 int scanner_group_add(struct scanner_list *l, const char *g);
 /* a channel, a band of @n from @lo, added to @l: 0, or -1 when it does not
  * fit (or a channel is added after a band). @step3 as struct scanner_band */
@@ -245,7 +296,7 @@ struct scanner {
     struct scanner_cfg cfg;
     uint16_t list_sig, group_sig;       /* the list's, as read (scanner_init) */
     enum scanner_state state;
-    uint8_t on[SCNR_GROUPS];            /* a group scanned */
+    uint8_t on[SCNR_ALL_GROUPS];        /* a group scanned */
     int cur;                            /* the channel tuned (or going to be) */
     int hold;                           /* the user's HOLD */
     int pri_look;                       /* cur is a look at the priority channel */
@@ -299,6 +350,13 @@ void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms);
  * not while held), else 0 */
 int scanner_heard_code(struct scanner *s, uint32_t now, uint16_t heard);
 void scanner_group_set(struct scanner *s, int g, int on, uint32_t now);
+/* the times of the channel now: its part's own */
+const struct scanner_cfg *scanner_cfg_now(const struct scanner *s);
+/* how many channels a pass has: those of groups that are on, not locked
+ * out, one in two parts once; and how long it takes, about, in seconds */
+int scanner_count(const struct scanner *s);
+#define SCNR_CH_MS 150                  /* a channel with nothing on it: 6.7 a second, measured on the radio 2027-01-01 */
+int scanner_pass_s(int n);
 /* the mode @c is tuned in: its own; an AUTO channel's the one found or
  * tried now, FM when none synced (SCNR_ANALOG). Always a receive mode. */
 int scanner_ch_mode(const struct scanner_ch *c);
@@ -334,6 +392,40 @@ struct scanner_saved {
     uint8_t lock[SCNR_LOCK_BYTES];      /* bit i (lock[i / 8], 1 << i % 8): channel i locked out */
     struct scanner_src src;             /* SOURCE; scanner_saved_get leaves it 0 (the file) */
 };
+
+/* The same for several lists (\SHACKBOX\CONFIG\SCAN\STATE.TXT): which
+ * are ON, and each one's groups and lockouts; which sets are ON (theirs
+ * last until the scanner stops). l[0] is always SCANNER.CSV. */
+struct scanner_lkeep {
+    char name[SCNR_LIST_NAME + 1];
+    uint8_t on;
+    uint8_t groups_off;                 /* as struct scanner_saved's, of this list alone */
+    uint16_t lock_sig, group_sig;
+    uint8_t lock[SCNR_LOCK_BYTES];
+};
+struct scanner_keep {
+    uint8_t n;                          /* lists; 0: nothing read yet */
+    uint16_t sets;                      /* bit SCNR_SET_*: that set is on */
+    struct scanner_lkeep l[SCNR_LISTS];
+};
+#define SCNR_KEEP_TEXT 1024             /* scanner_keep_text's room */
+/* SCANNER alone, ON, with the groups and lockouts the settings had */
+void scanner_keep_first(struct scanner_keep *k, const struct scanner_saved *sv);
+/* @name is a list's: 1 to 8 of A-Z 0-9 _ - ~ */
+int scanner_list_name_ok(const char *name);
+int scanner_keep_find(const struct scanner_keep *k, const char *name);  /* its number, or -1 */
+int scanner_keep_on(const struct scanner_keep *k);      /* how many lists are on */
+/* list @name put in, OFF, after SCANNER by the alphabet: its number, or -1
+ * (there already, full, or no name) */
+int scanner_keep_add(struct scanner_keep *k, const char *name);
+void scanner_keep_drop(struct scanner_keep *k, int i);  /* (never 0) */
+/* part @f's groups and lockouts now into @out, and back: as scanner_saved_* */
+void scanner_from_get(const struct scanner *s, const struct scanner_from *f, struct scanner_lkeep *out);
+int scanner_from_apply(struct scanner *s, const struct scanner_from *f, const struct scanner_lkeep *in);
+/* the file's text, and read back (@n bytes): a damaged line is passed
+ * over; 1 if it had SCANNER's line, else 0 and @k as it was */
+int scanner_keep_text(char *out, int size, const struct scanner_keep *k);
+int scanner_keep_read(struct scanner_keep *k, const char *text, int n);
 
 /* scanner_saved_apply's answer, bits */
 #define SCNR_SAVED_GROUPS 1             /* the groups were put back */

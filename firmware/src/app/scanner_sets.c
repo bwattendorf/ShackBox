@@ -122,21 +122,20 @@ int scanner_rx_range(uint32_t hz)
     return ((hz >= 30000u && hz < 200000000u) || (hz >= 400000000u && hz < 470000000u)) && !scanner_hz_blocked(hz);
 }
 
-int scanner_set_list(struct scanner_list *l, int set, int plan, int (*can_tune)(uint32_t hz))
+/* a set's named channels (@bands 0), or its bands, added to @l */
+static void add_runs(struct scanner_list *l, const struct run *r, int bands, int (*can_tune)(uint32_t hz))
 {
-    const struct run *r = runs(set, plan);
     char name[SCNR_NAME + 8];
 
-    scanner_list_clear(l);
     for (; r && r->n; r++) {
         uint32_t last = r->hz + r->step * (r->n - 1u);
 
         if (!r->name) {
-            if (scanner_rx_range(r->hz) && scanner_rx_range(last) && can_tune(r->hz) && can_tune(last))
+            if (bands && scanner_rx_range(r->hz) && scanner_rx_range(last) && can_tune(r->hz) && can_tune(last))
                 scanner_band_add(l, r->hz, r->step * 3u, r->n, r->mode, r->group);
             continue;
         }
-        for (unsigned i = 0; i < r->n; i++) {
+        for (unsigned i = 0; !bands && i < r->n; i++) {
             uint32_t hz = r->hz + r->step * i;
 
             format(name, sizeof name, "%s %u", r->name, r->first + i);
@@ -144,7 +143,43 @@ int scanner_set_list(struct scanner_list *l, int set, int plan, int (*can_tune)(
                 scanner_ch_add(l, hz, r->mode, name, r->group);
         }
     }
+}
+
+int scanner_set_list(struct scanner_list *l, int set, int plan, int (*can_tune)(uint32_t hz))
+{
+    scanner_list_clear(l);
+    add_runs(l, runs(set, plan), 0, can_tune);
+    add_runs(l, runs(set, plan), 1, can_tune);
     return l->n;
+}
+
+_Static_assert(SCNR_LISTS + SCNR_SET_N <= SCNR_FROMS, "a part for every list and every set");
+
+int scanner_sets_add(struct scanner_list *l, unsigned which, int plan, int (*can_tune)(uint32_t hz))
+{
+    int had = l->n;
+
+    for (int set = 0; set < SCNR_SET_N; set++) {
+        if (!(which >> set & 1) || !runs(set, plan) || scanner_from_begin(l, SCNR_LISTS + set, sets[set].name))
+            continue;
+        add_runs(l, runs(set, plan), 0, can_tune);
+        for (const struct run *r = runs(set, plan); r->n; r++)
+            scanner_group_add(l, r->group);     /* its bands' groups too: a part's are in one piece */
+        scanner_from_end(l);
+    }
+    for (int k = 0; k < l->n_from; k++) {       /* the bands, after every channel written out */
+        struct scanner_from *f = &l->from[k];
+        int n = l->n, all = l->n_groups;
+
+        if (f->id < SCNR_LISTS)
+            continue;
+        l->g0 = f->g0;
+        l->n_groups = f->g0 + f->n_g;           /* its own groups alone: each is there */
+        add_runs(l, runs(f->id - SCNR_LISTS, plan), 1, can_tune);
+        l->n_groups = all;
+        f->n = (uint16_t)(f->n + l->n - n);
+    }
+    return l->n - had;
 }
 
 /* ------------------------------------------------------------ BAND */

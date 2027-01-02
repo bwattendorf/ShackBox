@@ -17,6 +17,10 @@ const char *scanner_set_name(int set, int plan);
 /* the set into @l (emptied first): its channels, 0 when @plan has none.
  * @can_tune as scanner_rd_init's: a channel it refuses is left out */
 int scanner_set_list(struct scanner_list *l, int set, int plan, int (*can_tune)(uint32_t hz));
+/* the sets of @which (bit SCNR_SET_*) that @plan has, a part each (scanner_from_*,
+ * its id SCNR_LISTS + SCNR_SET_*), after the lists in @l: how many channels.
+ * The last parts of a list: nothing can be added after their bands. */
+int scanner_sets_add(struct scanner_list *l, unsigned which, int plan, int (*can_tune)(uint32_t hz));
 
 /* what the receiver is specified for and the scanner may be given by hand:
  * 0.03-200 and 400-470 MHz, never cellular */

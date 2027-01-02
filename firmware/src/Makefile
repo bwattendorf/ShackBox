@@ -2002,6 +2002,9 @@ TESTS += scanner_rx
 # test_scanner_src: SCANNER's SOURCE (its sets, bands, groups and ADD);
 # test_csv_edit: a line of a card's list changed, the power cut at every write
 TESTS += scanner_src csv_edit
+# test_scanner_lists: several scan lists at once (#293): one pass of them,
+# what is on kept, and the lists' files on a card image
+TESTS += scanner_lists
 # test_ids_make: IDS.BIN made from the operator's list of DMR IDs, by the radio
 # and by tools/ids_make.py, read back by the radio's reader and the library's
 TESTS += ids_make
@@ -2017,6 +2020,7 @@ export TEST_SRC_scanner_rx := drivers/tx_guard.c app/scan_look.c drivers/fm_sql.
 export TEST_SRC_scan := app/scan_look.c drivers/fm_sql.c
 export TEST_SRC_scanner := app/scan_look.c drivers/fm_sql.c
 export TEST_SRC_scanner_src := app/scan_look.c drivers/fm_sql.c
+export TEST_SRC_scanner_lists := app/scan_look.c drivers/fm_sql.c
 # test_scan_fast: both scans against a simulated radio (the retune, the LO,
 # the DSP's averages, late words), by the times alone and by the readings
 TESTS += scan_fast

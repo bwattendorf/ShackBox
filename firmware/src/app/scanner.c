@@ -283,10 +283,10 @@ int scanner_group_add(struct scanner_list *l, const char *g)
     name[n] = 0;
     if (!n)
         strcpy(name, "OTHER");
-    for (int i = 0; i < l->n_groups; i++)
+    for (int i = l->g0; i < l->n_groups; i++)
         if (!strcmp(l->group[i], name))
             return i;
-    if (l->n_groups >= SCNR_GROUPS)
+    if (l->n_groups - l->g0 >= SCNR_GROUPS || l->n_groups >= SCNR_ALL_GROUPS)
         return -1;
     strcpy(l->group[l->n_groups], name);
     return l->n_groups++;
@@ -311,7 +311,7 @@ static int row(struct scanner_rd *rd, char *s)
     int n, mode, pri, lock, g, k = 0, auto_ = 0;
     uint16_t code;
 
-    if (l->n >= SCNR_MAX_CH)
+    if (l->n - l->c0 >= SCNR_MAX_CH || l->n >= SCNR_LISTS_CH)
         return SCNR_W_FULL;
     n = split(s, f, 7);
     for (int i = n; i < 7; i++)
@@ -430,12 +430,17 @@ next:
     rd->over = 0;
 }
 
-void scanner_rd_init(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz))
+void scanner_rd_more(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz))
 {
     memset(rd, 0, sizeof *rd);
     rd->l = l;
     rd->can_tune = can_tune;
     rd->line = 1;
+}
+
+void scanner_rd_init(struct scanner_rd *rd, struct scanner_list *l, int (*can_tune)(uint32_t hz))
+{
+    scanner_rd_more(rd, l, can_tune);
     scanner_list_clear(l);
 }
 
@@ -530,7 +535,7 @@ int scanner_ch_add(struct scanner_list *l, uint32_t hz, int mode, const char *na
     struct scanner_ch *c;
     int g, k = 0;
 
-    if (l->n_bands || l->n >= SCNR_MAX_CH || !scanner_mode_ok(mode) || scanner_hz_blocked(hz) ||
+    if (l->n_bands || l->n >= SCNR_ALL_CH || !scanner_mode_ok(mode) || scanner_hz_blocked(hz) ||
         (g = scanner_group_add(l, group)) < 0)
         return -1;
     c = &l->ch[l->n];
@@ -618,6 +623,136 @@ static int locked_at(const struct scanner_list *l, int i)
     return k < 0 ? (l->ch[i].flags & SCNR_LOCK) != 0 : l->band_lock[k / 8] >> k % 8 & 1;
 }
 
+/* ------------------------------------------------------------ a list of several parts */
+
+static uint16_t ch_sig(const struct scanner_list *l, int c0, int n, int g0);
+static uint16_t names_sig(const struct scanner_list *l, int g0, int n);
+
+int scanner_from_begin(struct scanner_list *l, int id, const char *name)
+{
+    struct scanner_from *f = &l->from[l->n_from];
+
+    if (l->n_from >= SCNR_FROMS)
+        return -1;
+    memset(f, 0, sizeof *f);
+    format(f->name, sizeof f->name, "%s", name);
+    f->id = (uint8_t)id;
+    l->g0 = l->n_groups;
+    l->c0 = l->n;
+    f->g0 = (uint8_t)l->g0;
+    f->c0 = (uint16_t)l->c0;
+    f->bad = (uint16_t)l->bad;
+    scanner_cfg_default(&l->cfg);       /* the SET lines are this part's alone */
+    return 0;
+}
+
+void scanner_from_end(struct scanner_list *l)
+{
+    struct scanner_from *f = &l->from[l->n_from];
+
+    f->n_g = (uint8_t)(l->n_groups - l->g0);
+    f->n = f->n_c = (uint16_t)(l->n - l->c0);
+    f->bad = (uint16_t)(l->bad - f->bad);
+    f->cfg = l->cfg;
+    f->list_sig = ch_sig(l, f->c0, f->n_c, f->g0);
+    f->group_sig = names_sig(l, f->g0, f->n_g);
+    for (int g = l->g0; g < l->n_groups; g++)
+        l->group_from[g] = (uint8_t)l->n_from;
+    l->n_from++;
+    scanner_cfg_default(&l->cfg);
+}
+
+void scanner_from_drop(struct scanner_list *l)
+{
+    l->n = l->c0;
+    memset(l->group[l->g0], 0, (unsigned)(l->n_groups - l->g0) * sizeof l->group[0]);
+    l->n_groups = l->g0;
+    l->bad = l->from[l->n_from].bad;
+    memset(&l->code[l->c0], 0, (unsigned)(SCNR_ALL_CH - l->c0) * sizeof l->code[0]);
+    scanner_cfg_default(&l->cfg);
+}
+
+const struct scanner_from *scanner_from_id(const struct scanner_list *l, int id)
+{
+    for (int i = 0; i < l->n_from; i++)
+        if (l->from[i].id == id)
+            return &l->from[i];
+    return 0;
+}
+
+const struct scanner_from *scanner_from_group(const struct scanner_list *l, int g)
+{
+    return l->n_from && g >= 0 && g < l->n_groups ? &l->from[l->group_from[g]] : 0;
+}
+
+/* channels @a and @b of ch[] are one: where, how and with what code */
+static int same_ch(const struct scanner_list *l, int a, int b)
+{
+    const struct scanner_ch *x = &l->ch[a], *y = &l->ch[b];
+
+    return x->hz == y->hz && l->code[a] == l->code[b] && !((x->flags ^ y->flags) & SCNR_AUTO) &&
+           (x->flags & SCNR_AUTO || x->mode == y->mode);        /* (AUTO: mode is the one found last) */
+}
+
+/* channel @i, a band's, is ch[@c]'s */
+static int same_band_ch(const struct scanner_list *l, int i, int c)
+{
+    return l->ch[c].hz == hz_at(l, i) && !l->code[c] && !(l->ch[c].flags & SCNR_AUTO) && l->ch[c].mode == mode_at(l, i);
+}
+
+static int twin_at(const struct scanner_list *l, int i)
+{
+    int k = i - written(l);
+
+    return k < 0 ? (l->ch[i].flags & SCNR_TWIN) != 0 : l->band_twin[k / 8] >> k % 8 & 1;
+}
+
+/* the band's channel that is ch[@c]'s too, or -1 (the sets' bands do not
+ * overlap: one at most) */
+static int band_copy(const struct scanner_list *l, int c)
+{
+    int at = written(l);
+
+    for (int b = 0; b < l->n_bands; at += l->band[b++].n) {
+        const struct scanner_band *d = &l->band[b];
+        uint64_t n;
+
+        if (l->ch[c].hz < d->lo)
+            continue;
+        n = ((uint64_t)(l->ch[c].hz - d->lo) * 3u + d->step3 / 2u) / d->step3;
+        if (n < d->n && same_band_ch(l, at + (int)n, c))
+            return at + (int)n;
+    }
+    return -1;
+}
+
+int scanner_list_twins(struct scanner_list *l)
+{
+    int w = written(l), twins = 0;
+
+    memset(l->band_twin, 0, sizeof l->band_twin);
+    for (int i = 0; i < w; i++)
+        l->ch[i].flags &= (uint8_t)~SCNR_TWIN;
+    for (int i = 0; l->n_from > 1 && i < w; i++) {
+        int k = 0, b = band_copy(l, i) - w;
+
+        /* (twice in one list is as the list says: both, as before) */
+        while (k < i && (l->group_from[l->ch[k].group] == l->group_from[l->ch[i].group] || !same_ch(l, i, k)))
+            k++;
+        if (k < i) {
+            l->ch[i].flags |= SCNR_TWIN;
+            l->ch[k].flags |= SCNR_TWIN;
+            twins++;
+        }
+        if (b >= 0) {
+            twins += !(l->band_twin[b / 8] >> b % 8 & 1);
+            l->band_twin[b / 8] |= (uint8_t)(1u << b % 8);
+            l->ch[i].flags |= SCNR_TWIN;
+        }
+    }
+    return twins;
+}
+
 /* ------------------------------------------------------------ kept between starts */
 
 /* FNV-1a, 32 bits */
@@ -637,23 +772,26 @@ static uint16_t fold(uint32_t h)
     return v ? v : 1;                   /* 0 is nothing saved */
 }
 
-uint16_t scanner_list_sig(const struct scanner_list *l)
+/* of the @n channels from @c0 on (past those written out: only their
+ * number), their groups counted from @g0 */
+static uint16_t ch_sig(const struct scanner_list *l, int c0, int n, int g0)
 {
     uint32_t h = 2166136261u;
-    int n = l->n < 0 ? 0 : l->n > SCNR_MAX_CH ? SCNR_MAX_CH : l->n;
     uint8_t b[8];
+
+    n = n < 0 ? 0 : n > SCNR_MAX_CH ? SCNR_MAX_CH : n;
 
     b[0] = (uint8_t)n;
     b[1] = (uint8_t)(n >> 8);
     h = fnv(h, b, 2);
-    for (int i = 0; i < n && i < written(l); i++) {
+    for (int i = c0; i < c0 + n && i < written(l); i++) {
         const struct scanner_ch *c = &l->ch[i];
 
         for (int k = 0; k < 4; k++)
             b[k] = (uint8_t)(c->hz >> 8 * k);
         /* an AUTO channel's mode changes as it is found: AUTO counts */
         b[4] = c->flags & SCNR_AUTO ? 0xA5 : (uint8_t)c->mode;
-        b[5] = c->group;
+        b[5] = (uint8_t)(c->group - g0);
         b[6] = c->flags & (SCNR_PRI | SCNR_LOCK | SCNR_AUTO);
         h = fnv(h, b, 7);
         if (l->code[i]) {               /* none: the same as before codes were read */
@@ -663,6 +801,11 @@ uint16_t scanner_list_sig(const struct scanner_list *l)
         }
     }
     return fold(h);
+}
+
+uint16_t scanner_list_sig(const struct scanner_list *l)
+{
+    return ch_sig(l, 0, l->n, 0);
 }
 
 /* a group name's length, never past its room */
@@ -675,53 +818,240 @@ static int name_len(const char *s)
     return n;
 }
 
-uint16_t scanner_group_sig(const struct scanner_list *l)
+static uint16_t names_sig(const struct scanner_list *l, int g0, int n)
 {
     uint32_t h = 2166136261u;
-    int n = l->n_groups < 0 ? 0 : l->n_groups > SCNR_GROUPS ? SCNR_GROUPS : l->n_groups;
-    uint8_t b = (uint8_t)n;
+    uint8_t b;
 
+    n = n < 0 ? 0 : n > SCNR_GROUPS ? SCNR_GROUPS : n;
+    b = (uint8_t)n;
     h = fnv(h, &b, 1);
-    for (int g = 0; g < n; g++)
+    for (int g = g0; g < g0 + n; g++)
         h = fnv(h, l->group[g], name_len(l->group[g]) + 1);
     return fold(h);
 }
 
-void scanner_saved_get(const struct scanner *s, struct scanner_saved *out)
+uint16_t scanner_group_sig(const struct scanner_list *l)
 {
-    const struct scanner_list *l = s->l;
-
-    memset(out, 0, sizeof *out);
-    out->lock_sig = s->list_sig;
-    out->group_sig = s->group_sig;
-    for (int g = 0; g < l->n_groups && g < SCNR_GROUPS; g++)
-        if (!s->on[g])
-            out->groups_off |= (uint8_t)(1u << g);
-    for (int i = 0; i < written(l) && i < SCNR_MAX_CH; i++)
-        if (l->ch[i].flags & SCNR_LOCK)
-            out->lock[i / 8] |= (uint8_t)(1u << i % 8);
+    return names_sig(l, 0, l->n_groups);
 }
 
-int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in)
+/* the groups and lockouts of part @f: into *@off and @lock[], and back
+ * (each only where the signature it was made with is the part's) */
+static void part_get(const struct scanner *s, const struct scanner_from *f, uint8_t *off, uint8_t *lock)
 {
-    struct scanner_list *l = s->l;
+    *off = 0;
+    memset(lock, 0, SCNR_LOCK_BYTES);
+    for (int g = 0; g < f->n_g && g < SCNR_GROUPS; g++)
+        if (!s->on[f->g0 + g])
+            *off |= (uint8_t)(1u << g);
+    for (int i = 0; i < f->n_c && i < SCNR_MAX_CH; i++)
+        if (s->l->ch[f->c0 + i].flags & SCNR_LOCK)
+            lock[i / 8] |= (uint8_t)(1u << i % 8);
+}
+
+static int part_apply(struct scanner *s, const struct scanner_from *f, uint16_t group_sig, uint8_t off, uint16_t lock_sig,
+                      const uint8_t *lock)
+{
     int took = 0;
 
-    if (in->group_sig && in->group_sig == s->group_sig) {
-        for (int g = 0; g < l->n_groups && g < SCNR_GROUPS; g++)
-            s->on[g] = !(in->groups_off >> g & 1);
+    if (group_sig && group_sig == f->group_sig) {
+        for (int g = 0; g < f->n_g && g < SCNR_GROUPS; g++)
+            s->on[f->g0 + g] = !(off >> g & 1);
         took |= SCNR_SAVED_GROUPS;
     }
-    if (in->lock_sig && in->lock_sig == s->list_sig) {
-        for (int i = 0; i < written(l) && i < SCNR_MAX_CH; i++) {
-            if (in->lock[i / 8] >> i % 8 & 1)
-                l->ch[i].flags |= SCNR_LOCK;
+    if (lock_sig && lock_sig == f->list_sig) {
+        for (int i = 0; i < f->n_c && i < SCNR_MAX_CH; i++) {
+            if (lock[i / 8] >> i % 8 & 1)
+                s->l->ch[f->c0 + i].flags |= SCNR_LOCK;
             else
-                l->ch[i].flags &= (uint8_t)~SCNR_LOCK;
+                s->l->ch[f->c0 + i].flags &= (uint8_t)~SCNR_LOCK;
         }
         took |= SCNR_SAVED_LOCKS;
     }
     return took;
+}
+
+/* a list not made of parts, as one */
+static struct scanner_from whole(const struct scanner *s)
+{
+    struct scanner_from f = { .n_g = (uint8_t)s->l->n_groups, .n_c = (uint16_t)written(s->l),
+                              .list_sig = s->list_sig, .group_sig = s->group_sig };
+
+    return f;
+}
+
+void scanner_saved_get(const struct scanner *s, struct scanner_saved *out)
+{
+    struct scanner_from f = whole(s);
+
+    memset(out, 0, sizeof *out);
+    out->lock_sig = s->list_sig;
+    out->group_sig = s->group_sig;
+    part_get(s, &f, &out->groups_off, out->lock);
+}
+
+int scanner_saved_apply(struct scanner *s, const struct scanner_saved *in)
+{
+    struct scanner_from f = whole(s);
+
+    return part_apply(s, &f, in->group_sig, in->groups_off, in->lock_sig, in->lock);
+}
+
+void scanner_from_get(const struct scanner *s, const struct scanner_from *f, struct scanner_lkeep *out)
+{
+    out->lock_sig = f->list_sig;
+    out->group_sig = f->group_sig;
+    part_get(s, f, &out->groups_off, out->lock);
+}
+
+int scanner_from_apply(struct scanner *s, const struct scanner_from *f, const struct scanner_lkeep *in)
+{
+    return part_apply(s, f, in->group_sig, in->groups_off, in->lock_sig, in->lock);
+}
+
+int scanner_list_name_ok(const char *name)
+{
+    int n = 0;
+
+    for (; name[n]; n++)
+        if (n >= SCNR_LIST_NAME || !((name[n] >= 'A' && name[n] <= 'Z') || (name[n] >= '0' && name[n] <= '9') ||
+                                     name[n] == '_' || name[n] == '-' || name[n] == '~'))
+            return 0;
+    return n > 0;
+}
+
+void scanner_keep_first(struct scanner_keep *k, const struct scanner_saved *sv)
+{
+    memset(k, 0, sizeof *k);
+    k->n = 1;
+    strcpy(k->l[0].name, SCNR_LIST_FIRST);
+    k->l[0].on = 1;
+    k->l[0].groups_off = sv->groups_off;
+    k->l[0].lock_sig = sv->lock_sig;
+    k->l[0].group_sig = sv->group_sig;
+    memcpy(k->l[0].lock, sv->lock, sizeof k->l[0].lock);
+}
+
+int scanner_keep_find(const struct scanner_keep *k, const char *name)
+{
+    for (int i = 0; i < k->n; i++)
+        if (!strcmp(k->l[i].name, name))
+            return i;
+    return -1;
+}
+
+int scanner_keep_on(const struct scanner_keep *k)
+{
+    int n = 0;
+
+    for (int i = 0; i < k->n; i++)
+        n += k->l[i].on != 0;
+    return n;
+}
+
+int scanner_keep_add(struct scanner_keep *k, const char *name)
+{
+    int at = 1;
+
+    if (!scanner_list_name_ok(name) || !k->n || k->n >= SCNR_LISTS || scanner_keep_find(k, name) >= 0)
+        return -1;
+    while (at < k->n && strcmp(k->l[at].name, name) < 0)
+        at++;
+    memmove(&k->l[at + 1], &k->l[at], (unsigned)(k->n - at) * sizeof k->l[0]);
+    memset(&k->l[at], 0, sizeof k->l[at]);
+    strcpy(k->l[at].name, name);
+    k->n++;
+    return at;
+}
+
+void scanner_keep_drop(struct scanner_keep *k, int i)
+{
+    if (i < 1 || i >= k->n)
+        return;
+    k->n--;
+    memmove(&k->l[i], &k->l[i + 1], (unsigned)(k->n - i) * sizeof k->l[0]);
+    memset(&k->l[k->n], 0, sizeof k->l[0]);
+}
+
+int scanner_keep_text(char *out, int size, const struct scanner_keep *k)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    char lock[2 * SCNR_LOCK_BYTES + 1];
+    int n = format(out, size, "# ShackBox's own: the scan lists that are on\r\nSETS,%u\r\n", (unsigned)k->sets);
+
+    for (int i = 0; i < k->n; i++) {
+        const struct scanner_lkeep *l = &k->l[i];
+
+        for (int b = 0; b < SCNR_LOCK_BYTES; b++) {
+            lock[2 * b] = hex[l->lock[b] >> 4];
+            lock[2 * b + 1] = hex[l->lock[b] & 15];
+        }
+        lock[2 * SCNR_LOCK_BYTES] = 0;
+        n += format(out + n, size - n, "LIST,%s,%u,%u,%u,%u,%s\r\n", l->name, l->on ? 1u : 0u, (unsigned)l->group_sig,
+                    (unsigned)l->groups_off, (unsigned)l->lock_sig, lock);
+    }
+    return n;
+}
+
+/* a line of it (its end cut) into @k: 0 not one, 2 SCANNER's, 1 another */
+static int keep_line(struct scanner_keep *k, char *t)
+{
+    struct scanner_lkeep l;
+    char *f[8];
+    uint32_t v[4];
+    int n = split(t, f, 8), i;
+
+    if (n == 2 && !strcmp(f[0], "SETS") && number(f[1], 10, 0xFFFF, &v[0])) {
+        k->sets = (uint16_t)v[0];
+        return 1;
+    }
+    if (n != 7 || strcmp(f[0], "LIST") || !scanner_list_name_ok(f[1]) || !number(f[2], 10, 1, &v[0]) ||
+        !number(f[3], 10, 0xFFFF, &v[1]) || !number(f[4], 10, 0xFF, &v[2]) || !number(f[5], 10, 0xFFFF, &v[3]) ||
+        strlen(f[6]) != 2 * SCNR_LOCK_BYTES)
+        return 0;
+    memset(&l, 0, sizeof l);
+    strcpy(l.name, f[1]);
+    l.on = (uint8_t)v[0];
+    l.group_sig = (uint16_t)v[1];
+    l.groups_off = (uint8_t)v[2];
+    l.lock_sig = (uint16_t)v[3];
+    for (int b = 0; b < SCNR_LOCK_BYTES; b++) {
+        char h[3] = { f[6][2 * b], f[6][2 * b + 1], 0 };
+
+        if (!number(h, 16, 0xFF, &v[0]))
+            return 0;
+        l.lock[b] = (uint8_t)v[0];
+    }
+    i = !strcmp(l.name, SCNR_LIST_FIRST) ? 0 : scanner_keep_add(k, l.name);
+    if (i < 0)
+        return 0;
+    k->l[i] = l;
+    return i ? 1 : 2;
+}
+
+int scanner_keep_read(struct scanner_keep *k, const char *text, int n)
+{
+    struct scanner_keep got;
+    struct scanner_saved none;
+    char t[SCNR_LINE + 1];
+    int len = 0, first = 0;             /* SCANNER's line was there */
+
+    memset(&none, 0, sizeof none);
+    scanner_keep_first(&got, &none);
+    for (int i = 0; i <= n; i++) {
+        if (i < n && text[i] != '\n' && text[i] != '\r') {
+            if (len < SCNR_LINE)
+                t[len++] = text[i];
+            continue;
+        }
+        t[len] = 0;
+        len = 0;
+        first |= keep_line(&got, t) == 2;
+    }
+    if (first)
+        *k = got;
+    return first;
 }
 
 _Static_assert(sizeof ((struct settings *)0)->scan_lock == SCNR_LOCK_BYTES, "a lockout bit for every channel");
@@ -777,12 +1107,61 @@ static int skipped(const struct scanner *s, int i, uint32_t now)
     return 0;
 }
 
+/* channel @i is in another part too, and is not scanned as this one's:
+ * locked out there, or that part is before this one and its group on */
+static int covered(const struct scanner *s, int i)
+{
+    const struct scanner_list *l = s->l;
+    int w = written(l), b;
+
+    if (!twin_at(l, i))
+        return 0;
+    for (int c = 0; c < w; c++)
+        if (c != i && (i < w ? same_ch(l, i, c) : same_band_ch(l, i, c)) &&
+            (l->ch[c].flags & SCNR_LOCK || (c < i && s->on[l->ch[c].group])))
+            return 1;
+    return i < w && (b = band_copy(l, i)) >= 0 && locked_at(l, b);
+}
+
+/* channel @i is one of a pass */
+static int in_pass(const struct scanner *s, int i)
+{
+    return s->on[group_at(s->l, i)] && !locked_at(s->l, i) && !scanner_hz_blocked(hz_at(s->l, i)) && !covered(s, i);
+}
+
 static int usable(const struct scanner *s, int i, uint32_t now)
 {
     if (i < 0 || i >= s->l->n)
         return 0;
     return s->on[group_at(s->l, i)] && !locked_at(s->l, i) && !skipped(s, i, now) &&
-           !scanner_hz_blocked(hz_at(s->l, i));
+           !scanner_hz_blocked(hz_at(s->l, i)) && !covered(s, i);
+}
+
+int scanner_count(const struct scanner *s)
+{
+    int n = 0;
+
+    for (int i = 0; i < s->l->n; i++)
+        n += in_pass(s, i);
+    return n;
+}
+
+int scanner_pass_s(int n)
+{
+    return n > 0 ? (n * SCNR_CH_MS + 999) / 1000 : 0;
+}
+
+/* the times of channel @i: its part's own */
+static const struct scanner_cfg *cfg_at(const struct scanner *s, int i)
+{
+    const struct scanner_from *f = i >= 0 && i < s->l->n ? scanner_from_group(s->l, group_at(s->l, i)) : 0;
+
+    return f ? &f->cfg : &s->cfg;
+}
+
+const struct scanner_cfg *scanner_cfg_now(const struct scanner *s)
+{
+    return cfg_at(s, s->cur);
 }
 
 int scanner_pri(const struct scanner *s, uint32_t now)
@@ -845,7 +1224,7 @@ static void look(struct scanner *s, int pri, int rx, uint32_t now)
 /* nothing on cur, by the DSP's readings: no need to wait the dwell out */
 static int nothing_here(const struct scanner *s)
 {
-    return s->cfg.dwell_ms <= SCNR_DWELL_MS && scan_look_empty(&s->look);
+    return cfg_at(s, s->cur)->dwell_ms <= SCNR_DWELL_MS && scan_look_empty(&s->look);
 }
 
 static int pri_due(const struct scanner *s, uint32_t now, int *pri)
@@ -879,7 +1258,7 @@ static void go_next(struct scanner *s, uint32_t now)
 static void look_back(struct scanner *s, uint32_t now)
 {
     s->pri_look = 0;
-    s->pri_due = now + s->cfg.pri_ms;
+    s->pri_due = now + cfg_at(s, s->cur)->pri_ms;
     if (usable(s, s->ret, now)) {
         tune(s, s->ret, now);           /* ret_rx kept: the reception goes on there */
         return;
@@ -918,7 +1297,7 @@ void scanner_init(struct scanner *s, struct scanner_list *l, const struct scanne
     s->state = SCNR_OFF;
     s->cur = -1;
     s->ret = -1;
-    for (int g = 0; g < SCNR_GROUPS; g++)
+    for (int g = 0; g < SCNR_ALL_GROUPS; g++)
         s->on[g] = 1;
     for (int k = 0; k < SCNR_SKIPS; k++)
         s->skip_ch[k] = -1;
@@ -929,7 +1308,7 @@ int scanner_start(struct scanner *s, uint32_t now)
     s->cur = -1;
     s->pri_look = s->ret_rx = 0;
     s->ev = 0;
-    s->pri_due = now + s->cfg.pri_ms;
+    s->pri_due = now + cfg_at(s, scanner_pri(s, now))->pri_ms;
     if (!s->l->n) {
         s->state = SCNR_OFF;
         return -1;
@@ -1017,7 +1396,7 @@ int scanner_groups_off(const struct scanner *s)
 
 void scanner_groups_on(struct scanner *s)
 {
-    for (int g = 0; g < SCNR_GROUPS; g++)
+    for (int g = 0; g < SCNR_ALL_GROUPS; g++)
         s->on[g] = 1;
 }
 
@@ -1031,7 +1410,7 @@ void scanner_skip(struct scanner *s, uint32_t now, uint32_t ms)
 
 void scanner_group_set(struct scanner *s, int g, int on, uint32_t now)
 {
-    if (g < 0 || g >= SCNR_GROUPS)
+    if (g < 0 || g >= SCNR_ALL_GROUPS)
         return;
     s->on[g] = (uint8_t)(on != 0);
     if (!on && scanner_cur(s) && group_at(s->l, s->cur) == g)
@@ -1164,7 +1543,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
             if (open && !scan_look_stale_open(&s->look, now)) {
                 if (s->pri_look) {      /* the priority channel takes over */
                     s->pri_look = 0;
-                    s->pri_due = now + s->cfg.pri_ms;
+                    s->pri_due = now + cfg_at(s, s->cur)->pri_ms;
                     if (s->ret_rx)
                         ended(s, s->ret, s->ret_start);
                     s->ret_rx = 0;
@@ -1176,7 +1555,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->det = 0;             /* a new reception: an AUTO channel's search anew */
                 goto out;
             }
-            if (!nothing_here(s) && !after(now, s->t + scan_look_dwell(&s->look, now, s->cfg.dwell_ms)))
+            if (!nothing_here(s) && !after(now, s->t + scan_look_dwell(&s->look, now, cfg_at(s, s->cur)->dwell_ms)))
                 goto out;
             if (s->hold && !s->pri_look) {
                 if (pri_due(s, now, &pri)) {
@@ -1202,9 +1581,9 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 s->last_open = now;
             else
                 s->t = now;
-            if (open && !s->hold && s->cfg.busy_ms && now - s->t >= s->cfg.busy_ms) {
+            if (open && !s->hold && cfg_at(s, s->cur)->busy_ms && now - s->t >= cfg_at(s, s->cur)->busy_ms) {
                 finish(s);              /* a carrier that will not go: left a while */
-                add_skip(s, s->cur, now + s->cfg.skip_ms);
+                add_skip(s, s->cur, now + cfg_at(s, s->cur)->skip_ms);
                 go_next(s, now);
                 continue;
             }
@@ -1212,7 +1591,7 @@ int scanner_poll(struct scanner *s, uint32_t now, uint32_t hz_now, int open, uin
                 look(s, pri, 1, now);
                 continue;
             }
-            if (!open && now - s->last_open >= s->cfg.resume_ms) {
+            if (!open && now - s->last_open >= cfg_at(s, s->cur)->resume_ms) {
                 finish(s);
                 if (s->hold) {
                     s->state = SCNR_LISTENING;
