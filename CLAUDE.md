@@ -2732,6 +2732,10 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Radio basics
 
+- Planned: [Download a repeater list, with favourites (Bruce, 2027-01-01)](docs/IDEAS.md#download-a-repeater-list-with-favourites-bruce-2027-01-01)
+  - First ask HearHam and Open Repeater whether a radio's firmware may fetch
+    their data, and how often. ShackBox never ships or mirrors a list. Issue
+    #292.
 - In progress: [Missing transmit features (Bruce, 2026-12-23)](docs/IDEAS.md#missing-transmit-features-bruce-2026-12-23)
   - Every one goes through tx_guard (Transmit ON, Max TX Power cap, SWR
     trip, watchdog); bench check at 1 % into the dummy load before any
@@ -2798,6 +2802,13 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Digital voice & networks
 
+- In progress: [Hotspot: one live page, and one key for RADIO, TERMINAL, HOTSPOT (Bruce, 2027-01-01)](docs/IDEAS.md#hotspot-one-live-page-and-one-key-for-radio-terminal-hotspot-bruce-2027-01-01)
+  - HOTSPOT shows the frequency, mode and power before it can transmit, and
+    needs one confirming touch. The transmit check, its limits and the start
+    by hand after each power-on stay as they are. Issue #289.
+- In progress: [The hotspot's call sign list, downloaded and kept on the card (Bruce, 2027-01-01)](docs/IDEAS.md#the-hotspots-call-sign-list-downloaded-and-kept-on-the-card-bruce-2027-01-01)
+  - RadioID.net's list may not be passed on: ShackBox never ships it, each
+    user gets a copy from the source. Issue #291.
 - In progress: [Built-in hotspot (MMDVM replacement) with cross-mode](docs/IDEAS.md#built-in-hotspot-mmdvm-replacement-with-cross-mode)
   - Protocols from published documents only
     (MMDVMHost/DMRGateway/YSFGateway/DMR2YSF/ Pi-Star/WPSD are GPL: never
@@ -2866,6 +2877,8 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Receive-only decoders
 
+- In progress (built, radio check pending): [Several scan lists, on and off, scanned together (Bruce, 2027-01-01)](docs/IDEAS.md#several-scan-lists-on-and-off-scanned-together-bruce-2027-01-01)
+  - Receive only. Issue #293.
 - In progress: [Scanner mode for public safety listening](docs/IDEAS.md#scanner-mode-for-public-safety-listening)
   - Encrypted traffic is never decoded: show "encrypted" and move on.
   - no frequency database is shipped (RadioReference's data may not be

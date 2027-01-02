@@ -615,6 +615,20 @@ F4JGF turns the scope round on Icom's FPGA. Ours is as Open705's. A strong
 FM station 5 kHz above the dial must show right of the middle; if not, it
 is one line in `firmware/src/dsp/scope.c`.
 
+### Download a repeater list, with favourites (Bruce, 2027-01-01)
+
+- Issue #292. Planned, nothing built.
+- GET REPEATERS on RPT DIR: pressed by the user, over Wi-Fi, with progress and
+  CANCEL; an unfinished download never harms the list on the card. Each source's
+  name and the list's date are shown with it. The user's own entries and the
+  favourites are kept apart and never overwritten; favourites come first.
+- Sources as read on 2027-01-01: HearHam says free to use in applications, with a
+  JSON API; Open Repeater takes each user's own free key; RepeaterBook's API needs
+  approval and a paid subscription, its export is for a registered user's
+  personal use; RFinder is a paid subscription.
+- First: ask HearHam and Open Repeater whether a radio's firmware may fetch their
+  data, and how often. ShackBox never ships or mirrors a list.
+
 ## Digital modes
 
 ### Decode on the main screen (Bruce, 2027-01-01)
@@ -1257,6 +1271,34 @@ line as before his fix. The exact change is in the report. Network
 Terminal and the voice memories take the microphone elsewhere: check
 them at the same time.
 
+### Hotspot: one live page, and one key for RADIO, TERMINAL, HOTSPOT (Bruce, 2027-01-01)
+
+- Issue #289. In progress: the live page (who is heard, on a map, as it happens)
+  is being built on its own branch. Not on a radio yet.
+- One key with three positions: RADIO, the ordinary radio; TERMINAL, the radio's
+  own microphone and speaker to the network, never on the air; HOTSPOT, a
+  handheld talks through the radio. The page always shows which one it is.
+- HOTSPOT shows the frequency, mode and power before it can transmit, and needs
+  one confirming touch. The transmit check, its limits and the start by hand
+  after each power-on stay as they are. What is missing is said on the page,
+  with the place to set it.
+- Repeaters and talk groups come first: the favourites at the top, then the
+  repeater list; a small FREQ key for simplex. Leaving gives back the frequency
+  and mode from before.
+
+### The hotspot's call sign list, downloaded and kept on the card (Bruce, 2027-01-01)
+
+- Issue #291. In progress. Built: DV GW > SETUP > LINKS > IDs makes the radio's
+  own list (call sign, name and place by DMR ID) from the `user.csv` that the
+  operator downloads from RadioID.net, and shows its size and date;
+  `tools/ids_make.py` does the same on a PC. Tested on a PC with made-up people;
+  on the radio the page opens and says when the file is missing.
+- Left: the real list on the radio, with its time; and the download by the radio
+  itself, which waits for RadioID's registration: only when the key is pressed,
+  with progress and CANCEL, and a broken download never harms the list there.
+- RadioID.net's list may not be passed on: ShackBox never ships it, each user
+  gets a copy from the source.
+
 ## Receive-only decoders
 
 ### Scanner mode for public safety listening
@@ -1380,6 +1422,17 @@ steps are in [cloud/rc2-sister-projects.md](cloud/rc2-sister-projects.md), secti
 31.5 kbit/s D8PSK in a 25 kHz channel: wider than our audio path, so the
 DSP must hand over a wider signal first. The same path would serve 9600
 baud packet and AIS.
+
+### Several scan lists, on and off, scanned together (Bruce, 2027-01-01)
+
+- Issue #293. In progress: built for online update 10, tested on a PC and in the
+  simulator, not on a radio yet.
+- Built: each list is a file in `\SHACKBOX\CONFIG\SCAN`, SCANNER.CSV stays the
+  first; SOURCE turns lists and built-in sets ON or OFF, and all that are ON are
+  one pass; NEW, RENAME and DELETE on the radio; ADD asks which list; the page
+  says how many channels are on and how long a pass takes.
+- Left: a key for the next list, lists edited on the web page, and read from a
+  CHIRP or RepeaterBook export. Receive only.
 
 ## Operating (POTA/SOTA, contest, Field Day, fox, emergency)
 
