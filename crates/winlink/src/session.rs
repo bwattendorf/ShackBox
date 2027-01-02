@@ -330,6 +330,9 @@ pub struct Session {
     ndeferred: usize,
     err_text: [u8; ERR_TEXT],
     err_len: usize,
+    /// The gateway's `***` line from before the login, kept in `err_text`:
+    /// why, if the session ends there.
+    notice: bool,
 }
 
 impl Session {
@@ -380,6 +383,7 @@ impl Session {
             ndeferred: 0,
             err_text: [0; ERR_TEXT],
             err_len: 0,
+            notice: false,
         }
     }
 
@@ -426,6 +430,7 @@ impl Session {
         self.unconfirmed = [false; MAX_PROPS];
         self.ndeferred = 0;
         self.err_len = 0;
+        self.notice = false;
     }
 
     pub fn state(&self) -> State {
@@ -492,7 +497,7 @@ impl Session {
     /// The link went down.
     pub fn link_lost(&mut self) {
         if !self.finished() && self.state != State::Idle {
-            self.fail(Error::LinkLost, false);
+            self.fail(self.silent_end(Error::LinkLost), false);
         }
     }
 
@@ -508,7 +513,17 @@ impl Session {
             return;
         }
         if now_ms.saturating_sub(self.last_ms) >= self.cfg.timeout_ms as u64 {
-            self.fail(Error::Timeout, false);
+            self.fail(self.silent_end(Error::Timeout), false);
+        }
+    }
+
+    /// The link lost or silent (`e`): the other side's own words if it
+    /// said why before the login.
+    fn silent_end(&self, e: Error) -> Error {
+        if self.notice {
+            Error::Remote
+        } else {
+            e
         }
     }
 
@@ -740,7 +755,11 @@ impl Session {
                     self.line_len = 0;
                     self.line_long = false;
                     if long {
-                        self.fail(Error::Protocol, true);
+                        // a gateway's greeting may be any length; B2F's
+                        // own lines are short
+                        if self.state != State::Handshake || self.cfg.role != Role::Client {
+                            self.fail(Error::Protocol, true);
+                        }
                         continue;
                     }
                     let line = self.line;
@@ -768,6 +787,12 @@ impl Session {
         } else {
             Error::Remote
         };
+        if e == Error::Remote && self.cfg.role == Role::Client && self.state == State::Handshake {
+            // the gateway before the CMS's prompt: its news ("Connected
+            // to ...") or its reason for hanging up next. Kept, not an end.
+            self.notice = true;
+            return;
+        }
         self.fail(e, false);
     }
 
@@ -835,6 +860,8 @@ impl Session {
             } else {
                 self.send_parts(&[b"; ", cfg.target(), b" DE ", cfg.mycall(), b" (", loc, b")"]);
             }
+            self.notice = false;
+            self.err_len = 0;
             self.event(Event::LoggedIn);
             self.our_turn(store);
         }

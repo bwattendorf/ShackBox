@@ -309,6 +309,72 @@ fn refuses_gateway_without_b2f_and_reports_remote_errors() {
     assert!(text(s.error_text()).contains("Secure login failed"));
 }
 
+/// A gateway talks before the CMS does: its own greeting, a `***` line
+/// about its connection to the CMS, a line longer than any of ours. None
+/// of it ends the session: only the login's answer does.
+#[test]
+fn a_gateways_own_lines_before_the_cms_prompt_are_not_errors() {
+    let mut st = MemStore {
+        password: Some(PASSWORD.to_vec()),
+        ..Default::default()
+    };
+    let mut s = client();
+    s.start(0, &mut st);
+    s.on_rx(b"Gateway N0GATE-10, 60 minutes left\r", &mut st);
+    s.on_rx(b"*** Connected to CMS\r", &mut st);
+    assert_eq!(s.state(), State::Handshake);
+    let mut long = vec![b'x'; 2000];
+    long.push(b'\r');
+    s.on_rx(&long, &mut st);
+    s.on_rx(
+        b"[WL2K-5.0-B2FWIHJM$]\r*** 12 messages today\r;PQ: 23753528\rCMS>\r",
+        &mut st,
+    );
+    let l = lines(&drain(&mut s, &mut st));
+    assert!(l.iter().any(|x| x.starts_with(";PR: ")), "{l:?}");
+    assert_eq!(s.state(), State::WaitProposals);
+    s.on_rx(b"FQ\r", &mut st);
+    assert_eq!(s.state(), State::Done);
+
+    // after the login a `***` line is the CMS's refusal, at once
+    let mut s = client();
+    s.start(0, &mut st);
+    s.on_rx(
+        b"[WL2K-5.0-B2FWIHJM$]\rCMS>\r*** Callsign not authorized\r",
+        &mut st,
+    );
+    assert_eq!(s.state(), State::Failed(Error::Remote));
+}
+
+/// A gateway that refuses before the prompt says why and hangs up (or
+/// goes silent): its words, not "link lost".
+#[test]
+fn a_gateways_refusal_is_told_in_its_own_words() {
+    let mut st = MemStore::default();
+    for silent in [false, true] {
+        let mut s = client();
+        s.start(0, &mut st);
+        s.on_rx(b"*** No connection to the CMS\r", &mut st);
+        if silent {
+            s.tick(1_000_000, true);
+        } else {
+            s.link_lost();
+        }
+        assert_eq!(s.state(), State::Failed(Error::Remote));
+        assert_eq!(text(s.error_text()), "*** No connection to the CMS");
+    }
+    // a login failure is one wherever it comes
+    let mut s = client();
+    s.start(0, &mut st);
+    s.on_rx(b"*** Secure login failed\r", &mut st);
+    assert_eq!(s.state(), State::Failed(Error::LoginFailed));
+    // nothing said: link lost, and timed out
+    let mut s = client();
+    s.start(0, &mut st);
+    s.link_lost();
+    assert_eq!(s.state(), State::Failed(Error::LinkLost));
+}
+
 // ---- client against our gateway role through a pipe ----
 
 struct Pipe {

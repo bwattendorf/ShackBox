@@ -126,6 +126,12 @@ mod ardop_sim {
         sending: bool,
         lost: bool,
         pub events: Vec<Event>,
+        /// This station's leader, ms.
+        pub leader: u16,
+        /// How long after a frame it takes to answer, ms (a PC's sound
+        /// card, a slow relay).
+        pub turnaround: u64,
+        hold: u64,
     }
 
     impl Station {
@@ -144,6 +150,9 @@ mod ardop_sim {
                 sending: false,
                 lost: false,
                 events: vec![],
+                leader: 240,
+                turnaround: 0,
+                hold: 0,
             }
         }
     }
@@ -173,11 +182,11 @@ mod ardop_sim {
         let mut out_a = [0i16; BLOCK];
         let mut out_b = [0i16; BLOCK];
         for (s, out) in [(&mut *a, &mut out_a), (&mut *b, &mut out_b)] {
-            if !s.sending {
+            if !s.sending && now >= s.hold {
                 let busy = s.rx.busy();
                 if let Some(f) = s.arq.poll(now, busy) {
                     let bytes = f.as_slice().to_vec();
-                    if s.tx.start(&bytes, 240).is_ok() {
+                    if s.tx.start(&bytes, s.leader).is_ok() {
                         s.sending = true;
                         s.lost = rng.uniform() < loss;
                         s.rx.reset();
@@ -209,6 +218,7 @@ mod ardop_sim {
             rx.rx.push(&buf, &mut |f| frames.push(f.clone()));
             for f in &frames {
                 rx.arq.on_frame(f, now);
+                rx.hold = now + rx.turnaround;
             }
             let s = rx.arq.sessions();
             rx.rx.set_sessions(&s);
@@ -302,6 +312,126 @@ fn winlink_over_ardop_clean_channel() {
 #[test]
 fn winlink_over_ardop_noisy_lossy_channel() {
     ardop_session(12.0, 0.15, 2);
+}
+
+/// One session, our side as the firmware drives it (wl_run.c): the mail
+/// over or the link gone, then DISC. `hang_up`: the gateway ends the ARDOP
+/// session itself once it has this many bytes of ours. Returns our session.
+fn with_gateway(
+    cs: &mut MemStore,
+    gs: &mut MemStore,
+    gate: &mut ardop_sim::Station,
+    hang_up: Option<u32>,
+    seed: u64,
+) -> Session {
+    use ardop::arq::State as Arq;
+    use ardop_sim::*;
+    let (mut c, mut g) = sessions();
+    let mut a = Station::new("N0CALL", ardop::frames::Bandwidth::B500);
+    let mut rng = ardop_sim::Rng(seed);
+    let target = gate.arq.config().mycall;
+    assert!(a.arq.connect(&target, 0));
+    let (mut c_on, mut g_on, mut over) = (false, false, false);
+    let got0 = gate.arq.stats().bytes_received;
+    for now in (0..3_600_000u64).step_by(10) {
+        step(&mut a, gate, now, sigma_for(20.0), 0.05, &mut rng);
+        if !c_on && a.arq.state().connected() {
+            assert_eq!(a.arq.bandwidth().hz(), 500);
+            c.start(now, cs);
+            c_on = true;
+        }
+        if !g_on && gate.arq.state().connected() {
+            g.start(now, gs);
+            g_on = true;
+        }
+        if c_on {
+            shuttle(&mut c, cs, &mut a.arq);
+            c.tick(now, a.arq.tx_pending() == 0);
+            if !a.arq.state().connected() {
+                c.link_lost();
+            }
+        }
+        if g_on {
+            shuttle(&mut g, gs, &mut gate.arq);
+            g.tick(now, gate.arq.tx_pending() == 0);
+            if !gate.arq.state().connected() {
+                g.link_lost();
+            }
+        }
+        if hang_up.is_some_and(|n| gate.arq.stats().bytes_received - got0 >= n) {
+            gate.arq.disconnect(now);
+        }
+        if c.finished() && a.arq.tx_pending() == 0 && !over {
+            over = true;
+            a.arq.disconnect(now);
+        }
+        if c.finished() && a.arq.state() == Arq::Disc && gate.arq.state() == Arq::Disc {
+            break;
+        }
+    }
+    assert_eq!(a.arq.state(), Arq::Disc);
+    c
+}
+
+/// What a real gateway does and our own stations do not: a wider maximum
+/// than ours, a leader of over a second, half a second before it answers;
+/// more mail than one block holds, and a message with a file.
+#[test]
+fn winlink_over_ardop_slow_gateway_many_mails_and_a_file() {
+    use ardop_sim::Station;
+    let (mut cs, mut gs, mut up, mut down) = mail();
+    let mut rng = Rng(77);
+    for i in 0..5 {
+        let mid = format!("MORE{i:08}");
+        let raw = cs.add(mid.as_bytes(), b"Check-in", &rng.text(150));
+        up.push((mid, raw));
+    }
+    for (box_, list, mid) in [
+        (&mut cs, &mut up, "FILEUP000001"),
+        (&mut gs, &mut down, "FILEDOWN0001"),
+    ] {
+        let file: Vec<u8> = (0..900).map(|_| rng.next() as u8).collect();
+        let raw = make_message(
+            mid.as_bytes(),
+            b"Form",
+            b"See the file.\r\n",
+            &[(b"form.bin", &file)],
+        );
+        let c = compress(&raw);
+        box_.outbox.push((
+            mid.as_bytes().to_vec(),
+            raw.len() as u32,
+            c,
+            b"Form".to_vec(),
+        ));
+        list.push((mid.to_string(), raw));
+    }
+    let mut gate = Station::new("N0GATE", ardop::frames::Bandwidth::B2000);
+    gate.leader = 1400;
+    gate.turnaround = 500;
+    let c = with_gateway(&mut cs, &mut gs, &mut gate, None, 11);
+    assert_eq!(c.state(), State::Done, "{}", text(c.error_text()));
+    check(&cs, &gs, &up, &down);
+}
+
+/// The gateway hangs up in the middle of our mail: what was not confirmed
+/// stays in the outbox, and the next session takes it, nothing twice.
+#[test]
+fn winlink_over_ardop_cut_by_the_gateway_then_again() {
+    use ardop_sim::Station;
+    let (mut cs, mut gs, up, down) = mail();
+    let mut gate = Station::new("N0GATE", ardop::frames::Bandwidth::B500);
+    let c = with_gateway(&mut cs, &mut gs, &mut gate, Some(700), 12);
+    assert!(matches!(c.state(), State::Failed(_)), "{:?}", c.state());
+    assert!(!cs.outbox.is_empty());
+    let mut gate = Station::new("N0GATE", ardop::frames::Bandwidth::B500);
+    let c = with_gateway(&mut cs, &mut gs, &mut gate, None, 13);
+    assert_eq!(c.state(), State::Done, "{}", text(c.error_text()));
+    check(&cs, &gs, &up, &down);
+    for (mid, _) in &up {
+        let n = gs.inbox.iter().filter(|(m, _)| m == mid.as_bytes()).count();
+        assert_eq!(n, 1, "{mid}");
+    }
 }
 
 // ---------------- AX.25 ----------------
