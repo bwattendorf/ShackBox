@@ -1,5 +1,6 @@
 /* AllStar Link's registration, node look-up and link messages: see as_link.h */
 #include "as_link.h"
+#include "dns_msg.h"
 #include "lib.h"
 
 /* ------------------------------------------------------------ registration */
@@ -145,15 +146,6 @@ uint32_t as_reg_wait(enum as_reg r, uint32_t refresh_s, int fails)
 
 /* ----------------------------------------------------------------- the DNS */
 
-#define DNS_A   1
-#define DNS_SRV 33
-#define DNS_IN  1
-
-static uint32_t be16(const uint8_t *p)
-{
-    return (uint32_t)p[0] << 8 | p[1];
-}
-
 static int srv_name(uint32_t node, char *d, int size)
 {
     return format(d, size, "_iax._udp.%u.nodes.allstarlink.org", (unsigned)node);
@@ -162,124 +154,45 @@ static int srv_name(uint32_t node, char *d, int size)
 int as_srv_query(uint32_t node, uint16_t id, uint8_t *out, int size)
 {
     char name[AS_DNS_NAME];
-    int k = srv_name(node, name, sizeof name), n = 12;
 
-    if (!node || node > AS_NODE_MAX || size < 12 + k + 2 + 4)
+    if (!node || node > AS_NODE_MAX)
         return -1;
-    memset(out, 0, 12);
-    out[0] = (uint8_t)(id >> 8);
-    out[1] = (uint8_t)id;
-    out[2] = 1;                         /* recursion wanted */
-    out[5] = 1;                         /* one question */
-    for (const char *p = name; *p;) {
-        int len = 0;
-
-        while (p[len] && p[len] != '.')
-            len++;
-        out[n++] = (uint8_t)len;
-        memcpy(out + n, p, (uint32_t)len);
-        n += len;
-        p += len + (p[len] == '.');
-    }
-    out[n++] = 0;
-    out[n++] = 0;
-    out[n++] = DNS_SRV;
-    out[n++] = 0;
-    out[n++] = DNS_IN;
-    return n;
-}
-
-/* the name at @at into @d (may be 0): where the next field is, or -1. Every
- * pointer must go back, so it ends. */
-static int name_at(const uint8_t *p, int n, int at, char *d, int size)
-{
-    int end = -1, lowest = at, k = 0;
-
-    for (;;) {
-        int c;
-
-        if (at >= n)
-            return -1;
-        c = p[at];
-        if (!c) {
-            if (d)
-                d[k] = 0;
-            return end >= 0 ? end : at + 1;
-        }
-        if ((c & 0xC0) == 0xC0) {
-            int to;
-
-            if (at + 1 >= n)
-                return -1;
-            to = (c & 0x3F) << 8 | p[at + 1];
-            if (end < 0)
-                end = at + 2;
-            if (to >= lowest)
-                return -1;
-            at = lowest = to;
-            continue;
-        }
-        if (c & 0xC0 || at + 1 + c > n)
-            return -1;
-        if (d) {
-            if (k + c + 2 > size)
-                return -1;
-            if (k)
-                d[k++] = '.';
-            for (int i = 0; i < c; i++) {
-                char x = (char)p[at + 1 + i];
-
-                if (x <= ' ' || x > '~' || x == '.')
-                    return -1;
-                d[k++] = x >= 'A' && x <= 'Z' ? (char)(x + 32) : x;
-            }
-        }
-        at += 1 + c;
-    }
+    srv_name(node, name, sizeof name);
+    return dns_ask(name, DNS_SRV, id, out, size);
 }
 
 int as_srv_read(const uint8_t *p, int n, uint32_t node, uint16_t id, struct as_srv *s)
 {
     char want[AS_DNS_NAME], name[AS_DNS_NAME];
-    int at, rr, answers, rcode;
+    int at, rr, answers, rcode, r;
     uint32_t best = 0x10000;
 
     memset(s, 0, sizeof *s);
-    /* an answer (bit 15) to our question, whole (not bit 9: cut short) */
-    if (n < 12 || be16(p) != id || !(p[2] & 0x80) || p[2] & 0x02 || be16(p + 4) != 1)
-        return AS_DNS_BAD;
     srv_name(node, want, sizeof want);
-    at = name_at(p, n, 12, name, sizeof name);
-    if (at < 0 || at + 4 > n || strcmp(name, want) || be16(p + at) != DNS_SRV)
-        return AS_DNS_BAD;
-    at += 4;
-    rcode = p[3] & 15;
-    if (rcode == 3)
-        return AS_DNS_NONE;             /* no such name */
-    if (rcode)
-        return AS_DNS_BAD;
-    answers = (int)be16(p + 6);
-    rr = answers + (int)be16(p + 8) + (int)be16(p + 10);
+    if ((r = dns_head(p, n, want, DNS_SRV, id, &at, &rcode)) != DNS_OK)
+        return r == DNS_NONE ? AS_DNS_NONE : AS_DNS_BAD;
+    answers = (int)dns_be16(p + 6);
+    rr = answers + (int)dns_be16(p + 8) + (int)dns_be16(p + 10);
     for (int i = 0; i < rr; i++) {
         uint32_t type, len;
         int d;
 
-        at = name_at(p, n, at, 0, 0);
+        at = dns_name(p, n, at, 0, 0);
         if (at < 0 || at + 10 > n)
             return AS_DNS_BAD;
-        type = be16(p + at);
-        len = be16(p + at + 8);
+        type = dns_be16(p + at);
+        len = dns_be16(p + at + 8);
         d = at + 10;
         if (d + (int)len > n)
             return AS_DNS_BAD;
-        if (i < answers && type == DNS_SRV && len >= 7 && be16(p + d) < best) {
+        if (i < answers && type == DNS_SRV && len >= 7 && dns_be16(p + d) < best) {
             char t[AS_DNS_NAME];
 
-            if (name_at(p, n, d + 6, t, sizeof t) != d + (int)len)
+            if (dns_name(p, n, d + 6, t, sizeof t) != d + (int)len)
                 return AS_DNS_BAD;
-            if (t[0] && be16(p + d + 4)) {      /* "." means: not offered here */
-                best = be16(p + d);
-                s->port = (uint16_t)be16(p + d + 4);
+            if (t[0] && dns_be16(p + d + 4)) {      /* "." means: not offered here */
+                best = dns_be16(p + d);
+                s->port = (uint16_t)dns_be16(p + d + 4);
                 memcpy(s->name, t, sizeof t);
             }
         }
@@ -288,17 +201,17 @@ int as_srv_read(const uint8_t *p, int n, uint32_t node, uint16_t id, struct as_s
     if (!s->name[0])
         return AS_DNS_NONE;
     /* the name's address, when the server sent it along */
-    at = name_at(p, n, 12, 0, 0) + 4;
+    at = dns_name(p, n, 12, 0, 0) + 4;
     for (int i = 0; i < rr; i++) {
         int d, len;
 
-        at = name_at(p, n, at, name, sizeof name);
+        at = dns_name(p, n, at, name, sizeof name);
         if (at < 0)
             break;                      /* a name too long for us: ask for the address */
         d = at + 10;
-        len = (int)be16(p + at + 8);
-        if (be16(p + at) == DNS_A && be16(p + at + 2) == DNS_IN && len == 4 && !strcmp(name, s->name)) {
-            s->ip = be16(p + d) << 16 | be16(p + d + 2);
+        len = (int)dns_be16(p + at + 8);
+        if (dns_be16(p + at) == DNS_A && dns_be16(p + at + 2) == DNS_IN && len == 4 && !strcmp(name, s->name)) {
+            s->ip = dns_be16(p + d) << 16 | dns_be16(p + d + 2);
             break;
         }
         at = d + len;

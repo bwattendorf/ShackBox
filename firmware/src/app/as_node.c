@@ -1,9 +1,9 @@
 /* AllStar Link, this radio as a node that calls out: see as_node.h */
 #include "as_node.h"
+#include "dns_msg.h"
 #include "lib.h"
 #include "shackbox_iax2.h"
 
-#define DNS_PORT     53
 #define DNS_AGAIN_MS 3000
 #define DNS_TRIES    3
 #define CALL_MS      20000              /* from the first packet to linked */
