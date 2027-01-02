@@ -64,6 +64,7 @@ void ale_run_audio(const int16_t *x, int n) { (void)x; (void)n; }
 void ale_run_dial(uint32_t hz) { (void)hz; }
 void ale_run_view(struct ale_view *v) { memset(v, 0, sizeof *v); }
 const char *ale_run_type(int k) { (void)k; return "TWAS"; }
+int ale_chan_next(int at, uint32_t skip) { (void)skip; return (at + 1) % ALE_CHANS; }
 
 /* --------------------------------------------------- the radio and kit stood in for */
 static struct kit_rx the_rx = { .hz = 14025300, .mode = KIT_CW, .up = 1, .cw_pitch = 600 };
@@ -183,7 +184,7 @@ static const char *const cwskim_dyn[] = { "PAUSE", "RESUME", 0 };
 static const char *const wefax_dyn[] = {
     "LPM 60", "LPM 90", "LPM 120", "LPM 240", "TOP", "LATEST", "SLANT ON", "SLANT OFF", 0
 };
-static const char *const ale_dyn[] = { "SCANNING", "SCAN", 0 };
+static const char *const ale_dyn[] = { "SCANNING", "SCAN", "SKIP", "SKIPPED", 0 };
 
 static int measure(const char *const *caps, int kw)
 {
@@ -243,7 +244,7 @@ int main(int argc, char **argv)
         picture(argv[1]);
 
     dyn = same_text(ad->name, "ALE") ? ale_dyn : same_text(ad->name, "WEFAX") ? wefax_dyn : cwskim_dyn;
-    over = measure(dyn, key_w(same_text(ad->name, "ALE") ? 4 : 5));
+    over = measure(dyn, key_w(5));
     printf("labels: %d over\n", over);
     return 0;
 }
