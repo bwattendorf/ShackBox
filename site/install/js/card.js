@@ -7,10 +7,10 @@
 import { SetupError, sha256hex, equal, HOOK_AT, HOOK_END } from './ic705.js';
 
 export const CARD_FILES = ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP', 'FPGATEST.BIN'];
-// The FPGA the radio loads, its default: ShackBox's "fixed2" build of VA3BPF's Open705
-// FPGA design (MIT; branch fpga-fixed2). The only one this page puts on a card as
+// The FPGA the radio loads, its default: ShackBox's "fixed5" build of VA3BPF's Open705
+// FPGA design (MIT; branch fpga-fixed5). The only one this page puts on a card as
 // FPGATEST.BIN; the same pin as tools/site_card.py, release.py and shackbox_setup.py.
-export const FPGATEST_SHA256 = '32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a';
+export const FPGATEST_SHA256 = '30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec';
 // A spare on the card for comparison testing, IC-705/FPGA/VA3BPF.BIN: VA3BPF's original,
 // the FPGATEST.BIN of Open705 v0.3.0 (commit 5c13e93; the same file in 0.4.0 to 0.6.0).
 // The radio never loads it from there: to test it, copy it over FPGATEST.BIN.
@@ -88,7 +88,7 @@ export async function loadRelease(get, getText) {
   if (fpgaSha !== FPGATEST_SHA256) {
     const orig = fpgaSha === VA3BPF_SHA256 ? ` (it is VA3BPF's original, which goes on the card only as the spare ${VA3BPF_SPARE})` : '';
     throw new SetupError("IC-705/FPGATEST.BIN in this site's release is not the Open705 FPGA this page ships " +
-      `(fixed2, SHA-256 ${FPGATEST_SHA256})${orig}: refused. Reload the page; if it stays, use the release zip`);
+      `(fixed5, SHA-256 ${FPGATEST_SHA256})${orig}: refused. Reload the page; if it stays, use the release zip`);
   }
   // the spare, VA3BPF's original, as shackbox_setup.release_files adds it (after the card files)
   for (const [n, pin] of Object.entries(GAMES)) {

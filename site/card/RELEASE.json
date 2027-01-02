@@ -16,5 +16,9 @@
     "ShackBox-EEPROM-Backup.bat": "aab5ded5a997b5a0c36e9ab6a988de65e5365654b4c2a6e3ea40e6b706bc78af",
     "tools/eeprom_backup.py": "ce342510d7084f65ca8f596a3ef2c10c92a8436dae4e532c25b024e327499062",
     "README-WINDOWS.txt": "7bfe18df339c46a7b9a70180d3c39f14041a35d339ecb7dcb8c6c7e20a1adb16"
+  },
+  "card": {
+    "version": "1.0.0-rc.3.4",
+    "update": 9
   }
 }

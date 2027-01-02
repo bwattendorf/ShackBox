@@ -1,6 +1,6 @@
 // Steps 1 and 2 of shackbox-setup, in the browser: check the package, make
 // and check the hook package, lay out the card's files. No FPGA.BIN: the
-// radio starts on ShackBox's fixed2 build of Open705's FPGA (FPGATEST.BIN,
+// radio starts on ShackBox's fixed5 build of Open705's FPGA (FPGATEST.BIN,
 // shipped with the release files, with VA3BPF's original as the spare
 // FPGA/VA3BPF.BIN), and stock's FPGA is in the radio's own flash.
 // The page (app.js) and the tests (tools/site_test/) both run this.
@@ -49,7 +49,7 @@ export async function build({ name, data, release, splash = null, opts = {}, log
   if (!spare || (await sha256hex(spare)) !== VA3BPF_SHA256) {
     throw new SetupError(`${VA3BPF_SPARE} is not VA3BPF's original FPGA this page ships; nothing saved`);
   }
-  log("   FPGATEST.BIN: ShackBox's fixed2 build of VA3BPF's Open705 FPGA, SHA-256 as pinned; no FPGA.BIN needed (stock's is in the radio)");
+  log("   FPGATEST.BIN: ShackBox's fixed5 build of VA3BPF's Open705 FPGA, SHA-256 as pinned; no FPGA.BIN needed (stock's is in the radio)");
   log("   FPGA\\VA3BPF.BIN: VA3BPF's original FPGA, a spare for comparison testing, SHA-256 as pinned");
   const why = checkHookPackage(data, final['IC-705/' + datName], release.hook, { ...opts, origSha256: info.sha256 });
   if (why.length) throw new SetupError('the hook package failed its second check: ' + why.join('; '));

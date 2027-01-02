@@ -91,7 +91,7 @@ FPGATEST = "IC-705/FPGATEST.BIN"
 # branch fpga-fixed5): sport_in.sv pairs each transmit I with its own frame's Q, tx.sv
 # re-phases its CIC only while unkeyed. Pinned here and in card.js, release.py, shackbox_setup.py.
 FPGATEST_SHA256 = "30cca942ffe9130e79aa16b7bde6c0697637442d9c1a2e61fe381c67b72e20ec"
-# The one before, fixed2 (up to v1.0.0-rc.3.1): what site/card/ holds until the next full release.
+# The one before, fixed2 (up to v1.0.0-rc.3.1): still taken by the firmware (tx_guard.h).
 FPGATEST_PREV = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a"
 # The spare, for comparison testing: VA3BPF's original, Open705 v0.3.0's FPGATEST.BIN (commit
 # 5c13e93; the same in 0.4.0 to 0.6.0). The radio never loads it from IC-705/FPGA/.
