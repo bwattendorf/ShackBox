@@ -66,7 +66,7 @@ int ft8_is_dial(uint32_t hz, int mode)
     for (int i = 0; i < n; i++)
         if (t[i] == hz)
             return 1;
-    return 0;
+    return mode == FT8_M_FT8 && hz == FT8_60M_HZ;
 }
 
 /* @a and @b the same text */

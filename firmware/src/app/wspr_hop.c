@@ -23,7 +23,7 @@ int wspr_hop_band_of(uint32_t dial_hz)
     for (int i = 0; i < WSPR_HOP_BANDS; i++)
         if (band[i].hz == dial_hz)
             return i;
-    return -1;
+    return dial_hz == WSPR_60M_HZ ? wspr_hop_band_of(5287200) : -1;
 }
 
 uint16_t wspr_hop_from_saved(uint16_t saved)

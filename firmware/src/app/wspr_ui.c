@@ -18,6 +18,7 @@
 #include "stn_touch.h"
 #include "radio_ui.h"
 #include "theme.h"
+#include "tx_guard.h"
 #include "wspr_hop.h"
 #include "wspr_rx.h"
 #include "wspr_tx.h"
@@ -104,6 +105,8 @@ static void on_tune(lv_event_t *e)
     (void)e;
     if (tuned_hz() >= RADIO_UI_630M_LO && tuned_hz() <= RADIO_UI_630M_HI)
         hz = wspr_hop_hz(0);            /* no band key: not in radio_ui_band_edges */
+    else if (tx_guard_plan_60m(tuned_hz()))
+        hz = WSPR_60M_HZ;               /* Canada's plan: no band key either */
     else if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
         for (int i = 0; i < WSPR_HOP_BANDS; i++)
             if (wspr_hop_hz(i) >= lo && wspr_hop_hz(i) <= hi)

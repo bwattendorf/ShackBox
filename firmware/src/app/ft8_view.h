@@ -34,6 +34,10 @@ void ft8_bar_ms(int32_t utc_ms, int slot_ms, int rx_state, int on_air, int width
 const uint32_t *ft8_dials(int mode, int *n);
 /* 1: @hz is one of them */
 int ft8_is_dial(uint32_t hz, int mode);
+/* FT8's on 60 m (rac.ca/60metres, read 2027-01-02), one of its dials too,
+ * but not in the table: SCOUT's saved ticks count the table's rows, and TUNE
+ * offers it only where the transmit plan has it (tx_guard_plan_60m) */
+#define FT8_60M_HZ 5357000u
 
 /* ---- the rows */
 enum ft8_kind {

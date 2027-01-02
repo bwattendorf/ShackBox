@@ -101,6 +101,10 @@ static void test_dials(void)
     CHECK(ft8_is_dial(14074000, 0));
     CHECK(ft8_is_dial(14080000, 1));
     CHECK(!ft8_is_dial(14080000, 0));   /* FT4's is not FT8's */
+    CHECK(ft8_is_dial(FT8_60M_HZ, FT8_M_FT8));  /* 60 m's: a dial, but not SCOUT's table's */
+    CHECK(!ft8_is_dial(FT8_60M_HZ, FT8_M_FT4) && !ft8_is_dial(FT8_60M_HZ, FT8_M_JT65));
+    for (int i = 0; i < n8; i++)
+        CHECK(t8[i] != FT8_60M_HZ);
     CHECK(!ft8_is_dial(14074000, 1));
     CHECK(!ft8_is_dial(14074001, 0));
     CHECK(!ft8_is_dial(0, 0));

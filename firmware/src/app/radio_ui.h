@@ -21,6 +21,10 @@ int radio_ui_band_key(uint32_t hz);
  * on (tx_guard.c: in no plan) */
 #define RADIO_UI_630M_LO 472000u
 #define RADIO_UI_630M_HI 479000u
+/* 60 m, as the world has it (each country a part): under GENE's key, the
+ * stock screen's sixteen being taken, but named and in USB, its convention */
+#define RADIO_UI_60M_LO 5250000u
+#define RADIO_UI_60M_HI 5450000u
 const char *radio_ui_band_label(uint32_t hz);
 /* the band key called @name on the band/mode chip ("20M", "70CM", "GENE";
  * any case): its index, -1 none (any task; app/band_cmd.h) */

@@ -206,12 +206,13 @@ int radio_ui_band_key(uint32_t hz)
 
 const char *radio_ui_band_label(uint32_t hz)
 {
-    return hz >= RADIO_UI_630M_LO && hz <= RADIO_UI_630M_HI ? "630M" : keys[radio_ui_band_key(hz)].name;
+    return hz >= RADIO_UI_630M_LO && hz <= RADIO_UI_630M_HI ? "630M"
+           : hz >= RADIO_UI_60M_LO && hz <= RADIO_UI_60M_HI ? "60M" : keys[radio_ui_band_key(hz)].name;
 }
 
 /* the stock firmware's mode for a frequency the user did not choose one
  * for: WFM in the FM broadcast band, AM in the air band, FM on V/UHF, else
- * LSB below 10 MHz and USB above */
+ * LSB below 10 MHz and USB above. 60 m in USB (ours): the convention there */
 static int default_mode(uint32_t hz)
 {
     if (hz >= FM_LO && hz <= FM_HI)
@@ -220,7 +221,7 @@ static int default_mode(uint32_t hz)
         return RADIO_AM;
     if (hz >= 30000000)
         return RADIO_FM;
-    return hz < 10000000 ? RADIO_LSB : RADIO_USB;
+    return hz < 10000000 && !(hz >= RADIO_UI_60M_LO && hz <= RADIO_UI_60M_HI) ? RADIO_LSB : RADIO_USB;
 }
 
 /* ------------------------------------------------------------ the radio */

@@ -53,6 +53,9 @@ struct wspr_hop {
 uint32_t wspr_hop_hz(int i);
 const char *wspr_hop_name(int i);
 int wspr_hop_band_of(uint32_t dial_hz); /* the band whose dial this is; -1 none */
+/* 60 m has two: 5287.2 kHz (HOP's, the older) and this one, inside
+ * 5351.5-5366.5 kHz: the page's TUNE in Canada's transmit plan */
+#define WSPR_60M_HZ 5364700u
 
 /* the settings' two bytes <-> the ticks: 0 (every older file) is the
  * default, bits past the bands and an empty set read as the default */

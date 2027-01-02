@@ -189,7 +189,9 @@ static void on_tune(lv_event_t *e)
     char t[40];
 
     (void)e;
-    if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
+    if (m == FT8_M_FT8 && tx_guard_plan_60m(tuned_hz()))
+        hz = FT8_60M_HZ;                /* Canada's plan; no band key */
+    else if (radio_ui_band_edges(tuned_hz(), &lo, &hi))
         for (int i = 0; i < n; i++)
             if (tab[i] >= lo && tab[i] <= hi)
                 hz = tab[i];

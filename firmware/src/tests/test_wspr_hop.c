@@ -141,6 +141,10 @@ static void test_heard(void)
     CHECK_EQ(h.b[4].far_km, 0);
     for (int i = 0; i < WSPR_HOP_BANDS; i++)
         CHECK_EQ(wspr_hop_band_of(wspr_hop_hz(i)), i);
+    /* 60 m's second dial, the one in Canada's transmit plan: the same band */
+    CHECK(wspr_hop_band_of(5287200) >= 0);
+    CHECK_EQ(wspr_hop_band_of(WSPR_60M_HZ), wspr_hop_band_of(5287200));
+    CHECK_EQ(wspr_hop_band_of(WSPR_60M_HZ + 1), -1);
     wspr_hop_start(&h);
     CHECK_EQ(h.b[6].spots, 0);
 }
