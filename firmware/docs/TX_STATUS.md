@@ -918,6 +918,39 @@ load, the two coupled through about 60 dB:
 - [ ] The page closed mid-session: DISC and the ID, then the task gone
       (`ardop`: page closed; `heap` as before).
 
+Listening before the radio's own calls (#308; `src/drivers/chan_listen.h` says
+how it judges, `src/app/chan_clear.h` what it is fed; ARDOP, XARA, the
+hotspot's network calls, D-STAR's auto reply). Every number is worked out and
+tested on the PC only: 6 dB over the tracked noise for 150 ms, or S5 from 50 MHz
+up and S9+10 dB below, or FM's noise squelch, or a decoded call, or (ARDOP,
+XARA) something 7.8 dB out of the sound's own noise. Clear for 2.5 s before the
+first call, 1 s before a repeat, 30 s of waiting at most; hotspot 0.3 s and 2 s;
+auto reply 0.5 s and 10 s. Receive first, Transmit OFF: with the ARDOP page open the
+console's `ardop` says "the frequency: clear", "in use" or "not known yet" at any time,
+without a call:
+
+- [ ] The antenna on, a quiet 20 m or 40 m data frequency, then a noisy one, then
+      VHF: "clear" within 4 seconds, and it stays so on noise alone. Write down
+      the band, the S-meter and the filter where it does not.
+- [ ] The same after PREAMP, ATT, AGC and the filter were changed: "not known yet"
+      for about 3 seconds, then "clear".
+- [ ] Onto stations: SSB, CW, a data mode, a carrier, a weak one of each: "in use".
+      Write down which ones it misses.
+- [ ] Dummy load, 1 %, from here on: a second radio at its lowest power into its own dummy load
+      talks in SSB on the frequency, then CW, then a steady carrier that began
+      before the page was opened. CONNECT each time: "frequency in use", nothing
+      sent, "Not called" after 30 s. He stops: the call about 3 s later.
+- [ ] Busy Lockout ON in FM, TSQL 100.0 set, a second radio sending 123.0: no
+      sound, and the PTT refused. He stops: the PTT works.
+- [ ] ANYWAY while he talks: the call goes at once. STOP while it waits: nothing.
+- [ ] ARDOP connected to ardopcf: the turn-around as quick as before (nothing waits
+      in a session); ten unanswered calls take about as long as before.
+- [ ] Hotspot RF TX ON, 1 %: a plain FM carrier on the channel, then a network
+      call: not keyed, "the channel is not clear". Without it, with the squelch at
+      0 and at 50 %, in FM and in a digital mode: keyed within 1 s, also right after a call of the handheld's and right after our own.
+- [ ] Auto reply: a D-STAR call to us, and an FM carrier at once after it: no
+      reply. Without the carrier: the reply 1.5 s after the call.
+
 PC TX (`GEN_TX_BENCH_USBAUDIO`), only after TX_AUDIO.md's B0-B11 and
 `TX_AUDIO_ARM_ENABLED` 1; the PC on the radio's USB port, its sound
 output the radio's USB codec (USB AUDIO CODEC) at a moderate level:

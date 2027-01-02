@@ -36,6 +36,7 @@ What the page should show, in this order:
 
 | Page | What happens |
 |---|---|
+| ARDOP: listening before the call | 3 seconds at most on a clear frequency; none if the page was open a while |
 | ARDOP: calling, ON THE AIR | your call in CW, then the call frame. Up to 10 calls, with a pause after each |
 | ARDOP: connected | ardopcf answered; "Your session: up to 240 frames an hour" |
 | ARDOP: ending | after DISC: one short frame, then your call in CW |
@@ -61,6 +62,12 @@ Measure and tick:
       minutes", transmitter off.
 - [ ] **No answer** (a call nobody has): 10 calls, then "No answer to the
       calls".
+- [ ] **Somebody there**: the second radio talks or sends a carrier, then
+      CONNECT: "frequency in use, waiting", nothing sent, and after 30 seconds
+      "Not called: the frequency is in use". He stops: the call about 3 seconds
+      later. ANYWAY (the bandwidth key): the call at once.
+- [ ] **Nobody there**: it does not say "frequency in use" on noise alone. If it
+      does, write down the band, the S-meter and the filter for us.
 - [ ] **STOP** while ON THE AIR: off at once.
 - [ ] **EXIT** while connected: it ends in order (20 s at most), then
       ShackBox comes back.
@@ -81,7 +88,8 @@ transmission, so a wrong password is found there and not on the air.
    one that you can reach at this time of day: 100 to 800 km on 40 m by day
    is a good start. Touch its row: the receiver goes to its dial frequency.
    Write down its call **with** the number after the dash.
-2. **Listen for two minutes.** Is the frequency free? ARDOP sounds like short
+2. **Listen for two minutes.** The radio listens for 3 seconds before it calls,
+   but it cannot hear everybody: your ears come first. Is the frequency free? ARDOP sounds like short
    bursts. If someone is there, wait or take another. Check that you may send
    digital modes of that width on that frequency.
 3. **Antenna and SWR.** Tune on a free frequency, then back to the gateway.
@@ -106,6 +114,8 @@ If it does not work:
 | The line | What to do |
 |---|---|
 | Failed: ARDOP: no answer | not heard, or the gateway was on another frequency of its scan. Try again two or three times, then another gateway |
+| ARDOP: frequency in use, waiting | the radio hears somebody, or a noise that looks like it. Wait; ANYWAY calls at once if you are sure |
+| Failed: ARDOP: not called, the frequency is in use | 30 seconds of that. Another gateway or a later time |
 | Failed: ARDOP: the gateway is busy | it serves someone else. Wait 5 minutes |
 | Failed: ARDOP: the gateway refused the bandwidth | set the other width on the ARDOP page |
 | Failed: Login refused | the password. Do not try again on the air: fix it over Wi-Fi |

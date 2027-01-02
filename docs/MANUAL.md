@@ -2355,8 +2355,9 @@ stock's SHARC program, or a DSPPROG.BIN from before this, FM or AM is the
 same (no such reading). FM's noise squelch is built and tested on the PC on
 synthetic FM.
 
-APRS, packet and the digipeater wait for a clear channel before they send.
-They send in FM only, never in AM, whatever SQL is.
+Packet, the digipeater and the APRS timed beacon wait for a clear channel
+before they send. APRS's **BEACON** key does not wait: you press it, it goes, so
+listen first. They send in FM only, never in AM, whatever SQL is.
 
 #### SCAN
 
@@ -2644,7 +2645,9 @@ pending**.
 #### DV A-RPLY
 
 MENU > DV > DV A-RPLY: D-STAR auto reply (OFF, ON, VOICE, POSITION) and the
-calls to you in the RX HISTORY. With Transmit ON it answers a call to you by itself, so turn it on only while you are at the radio. Status: **PC-tested, radio check pending**; sending: **Transmit: bench only**.
+calls to you in the RX HISTORY. With Transmit ON it answers a call to you by itself, so turn it on only while you are at the radio.
+It waits for a clear frequency (also for stations that are not D-STAR), and after
+10 seconds without one it does not answer (new in update 10). Status: **PC-tested, radio check pending**; sending: **Transmit: bench only**.
 
 #### DV GW (HOTSPOT)
 
@@ -2785,6 +2788,10 @@ what the radio is. **PC-tested, radio check pending.**
 - **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
   goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
   hour, and Transmit OFF stops it at once.
+  New in update 10: it does not send over somebody on the channel, FM or a mode
+  it cannot decode included. It waits 2 seconds at most for a clear channel (the
+  first words of the call are then not sent), else the call stays off the air
+  and the page says "the channel is not clear". PC-tested, radio check pending.
 - **SETUP > LINKS** (the third SETUP page), all OFF until you choose them
   and tested on the PC only:
   - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
@@ -3587,6 +3594,9 @@ own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
   link ends early, it says why: no answer, the gateway is busy, it refused the
   bandwidth, or nothing heard for 2 minutes.
 
+Over ARDOP it listens before it calls, as the ARDOP page does, and the PASS key
+reads **ANYWAY** while it waits for a clear frequency.
+
 Over Wi-Fi nothing is keyed: it is a network connection. Over ARDOP the
 CONNECT is ARDOP's own and transmits (see
 [ARDOP](#ardop)). Keep mail over ARDOP small: the limit of 240 frames an hour
@@ -3635,6 +3645,17 @@ It never answers calls by itself.
 - The second key steps the bandwidth asked: 200, 500, 1000 or 2000 Hz.
 - **CONNECT** calls that station; while a session runs it reads **DISC**
   and ends it (DISC, then a CW station ID).
+- **It listens first** (new in update 10). It calls once the frequency has been
+  clear for 2.5 seconds, and looks again for a second before each repeat. The
+  page says "listening before the call" or "frequency in use, waiting". After 30
+  seconds of waiting it gives up: "Not called: the frequency is in use". STOP and
+  DISC work while it waits.
+- **ANYWAY**, on the bandwidth key while it waits, calls at once, clear or not:
+  for an emergency, or a noise that never stops. It holds for this CONNECT only.
+- **The radio cannot hear everybody.** It can miss a station too weak for
+  you, one that hears only the other side, or a wide data signal that was already
+  there without a pause. Listen yourself before CONNECT. Once the other station
+  has answered, nothing waits. The listening is PC-tested, radio check pending.
 - **STOP** ends everything at once, without the ID: identify by hand.
 
 The page shows the state (idle, calling, connected, ending), who
@@ -4531,6 +4552,8 @@ The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
 than ShackBox can spare beside its other pages). An app marked "may
 transmit" can key only through the transmit guard, with Transmit ON. XARA's transmit is open but has never been tried on a radio. Status:
 **PC-tested, radio check pending**.
+XARA listens before it calls, as [ARDOP](#ardop) does (new in update 10): it
+waits up to 30 seconds for a clear frequency, and CONNECT reads ANYWAY meanwhile.
 
 ##### Make your own app
 
@@ -5413,6 +5436,9 @@ stock IC-705's.
 
 - **SET > Function > Busy Lockout** (OFF by default): the PTT is refused
   while the squelch is open on a signal, and works again when it closes.
+  In FM a station with another tone than your TSQL or DTCS counts too, though
+  you do not hear it; in digital voice a call from the network does not (both
+  new in update 10).
   With the squelch fully open it refuses every time (by design).
 - Status: built and host-tested; bench check with a second radio to do.
 

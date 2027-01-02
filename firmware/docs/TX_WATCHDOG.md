@@ -420,7 +420,7 @@ the key-down max is 5 s, so the digipeater can key at most 30 × 5 s =
 150 s an hour, about 4 % duty, whatever the traffic; the digipeater also
 holds only one frame at a time (it drops a new one while one is pending),
 listens before it transmits (it does not key over a busy channel —
-`radio.squelch_open`, the app's own check ahead of `tx_guard`, review
+`radio.channel_busy`, the app's own check ahead of `tx_guard`, review
 finding M1). If bench or on-air experience shows a gap is wanted, the clean
 way to add one is the `gap_s` field of the `TXG_SRC_DIGI` row in
 `src/drivers/tx_guard.c tx_guard_rules[]` (0 → the seconds wanted); that
