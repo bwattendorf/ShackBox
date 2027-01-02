@@ -3459,6 +3459,7 @@ enum str_id {
     STR_ARDOP_CONNECT,
     STR_ARDOP_DISCONNECT,
     STR_ARDOP_STOP,
+    STR_ARDOP_ANYWAY,
     STR_ARDOP_CALL_LINE,
     STR_ARDOP_NO_TARGET,
     STR_ARDOP_LOCKED,
@@ -3467,6 +3468,8 @@ enum str_id {
     STR_ARDOP_ST_OFF,
     STR_ARDOP_ST_IDLE,
     STR_ARDOP_ST_CALLING,
+    STR_ARDOP_ST_LISTEN,
+    STR_ARDOP_ST_IN_USE,
     STR_ARDOP_ST_CONNECTED,
     STR_ARDOP_ST_ENDING,
     STR_ARDOP_TARGET,
@@ -3477,6 +3480,7 @@ enum str_id {
     STR_ARDOP_LIMIT_SESSION,
     STR_ARDOP_LIMIT_HOUR,
     STR_ARDOP_ID_BY_HAND,
+    STR_ARDOP_END_CHANNEL,
     STR_ARDOP_END_NO_ANSWER,
     STR_ARDOP_END_BUSY,
     STR_ARDOP_END_BANDWIDTH,
@@ -3490,6 +3494,7 @@ enum str_id {
     STR_WL_PASS,
     STR_WL_CONNECT,
     STR_WL_STOP,
+    STR_WL_ANYWAY,
     STR_WL_TO,
     STR_WL_SUBJ,
     STR_WL_TEXT,
@@ -5512,7 +5517,7 @@ enum str_id {
 #define STR_SWR_NOT_ON_THIS_BAND_EN "not on this band"
 #define STR_SWR_STOP_EN "STOP"
 #define STR_SWR_SWEEP_LOCKED_EN "Sweep transmits: locked, bench check first"
-#define STR_SWR_SWEEP_READY_EN "Sweep: a low-power carrier step by step, then the CW ID"
+#define STR_SWR_SWEEP_READY_EN "Listen first. Sweep: low-power carrier, then the CW ID"
 #define STR_SWR_SWEEPING_EN "Sweeping: step %d of %d"
 #define STR_SWR_SWEEP_DONE_EN "Sweep done"
 #define STR_SWR_END_STOPPED_EN "Sweep stopped"
@@ -7472,7 +7477,7 @@ enum str_id {
 #define STR_TUNER_POWER_EN "POWER"
 #define STR_TUNER_LEFT_EN "TIME LEFT"
 #define STR_TUNER_TUNE_EN "TUNE"
-#define STR_TUNER_HINT_EN "Switch the tuner on. No control cable: it starts by its button, or by itself."
+#define STR_TUNER_HINT_EN "Listen first. Tuner on. No control cable: it starts by its button, or itself."
 #define STR_SCAN_TONE_WHAT_EN "finds a repeater's CTCSS tone"
 #define STR_SCAN_TONE_LISTEN_EN "listening; touch to stop"
 #define STR_SCAN_TONE_USE_EN "%d.%d Hz: touch to use it"
@@ -7875,6 +7880,7 @@ enum str_id {
 #define STR_ARDOP_CONNECT_EN "CONNECT"
 #define STR_ARDOP_DISCONNECT_EN "DISC"
 #define STR_ARDOP_STOP_EN "STOP"
+#define STR_ARDOP_ANYWAY_EN "ANYWAY"
 #define STR_ARDOP_CALL_LINE_EN "The station to call (CALL or CALL-SSID)"
 #define STR_ARDOP_NO_TARGET_EN "CALL first: the station to call"
 #define STR_ARDOP_LOCKED_EN "CONNECT: locked (bench check first)"
@@ -7883,6 +7889,8 @@ enum str_id {
 #define STR_ARDOP_ST_OFF_EN "ARDOP: off"
 #define STR_ARDOP_ST_IDLE_EN "ARDOP: idle, receiving (never answers calls)"
 #define STR_ARDOP_ST_CALLING_EN "ARDOP: calling"
+#define STR_ARDOP_ST_LISTEN_EN "ARDOP: listening before the call"
+#define STR_ARDOP_ST_IN_USE_EN "ARDOP: frequency in use, waiting"
 #define STR_ARDOP_ST_CONNECTED_EN "ARDOP: connected"
 #define STR_ARDOP_ST_ENDING_EN "ARDOP: ending (DISC, then the ID)"
 #define STR_ARDOP_TARGET_EN "Called %s, answered by %s"
@@ -7893,6 +7901,7 @@ enum str_id {
 #define STR_ARDOP_LIMIT_SESSION_EN "Your session: up to 240 frames an hour"
 #define STR_ARDOP_LIMIT_HOUR_EN "Up to 60 frames an hour (240 in your own session)"
 #define STR_ARDOP_ID_BY_HAND_EN "Stopped without the station ID: identify by hand"
+#define STR_ARDOP_END_CHANNEL_EN "Not called: the frequency is in use"
 #define STR_ARDOP_END_NO_ANSWER_EN "No answer to the calls"
 #define STR_ARDOP_END_BUSY_EN "The other station is busy"
 #define STR_ARDOP_END_BANDWIDTH_EN "The other station refused the bandwidth"
@@ -7906,6 +7915,7 @@ enum str_id {
 #define STR_WL_PASS_EN "PASS"
 #define STR_WL_CONNECT_EN "CONNECT"
 #define STR_WL_STOP_EN "STOP"
+#define STR_WL_ANYWAY_EN "ANYWAY"
 #define STR_WL_TO_EN "TO"
 #define STR_WL_SUBJ_EN "SUBJ"
 #define STR_WL_TEXT_EN "TEXT"
@@ -12285,6 +12295,7 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_CONNECT",
     "ARDOP_DISCONNECT",
     "ARDOP_STOP",
+    "ARDOP_ANYWAY",
     "ARDOP_CALL_LINE",
     "ARDOP_NO_TARGET",
     "ARDOP_LOCKED",
@@ -12293,6 +12304,8 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_ST_OFF",
     "ARDOP_ST_IDLE",
     "ARDOP_ST_CALLING",
+    "ARDOP_ST_LISTEN",
+    "ARDOP_ST_IN_USE",
     "ARDOP_ST_CONNECTED",
     "ARDOP_ST_ENDING",
     "ARDOP_TARGET",
@@ -12303,6 +12316,7 @@ static const char *const lang_key_names[STR_N] = {
     "ARDOP_LIMIT_SESSION",
     "ARDOP_LIMIT_HOUR",
     "ARDOP_ID_BY_HAND",
+    "ARDOP_END_CHANNEL",
     "ARDOP_END_NO_ANSWER",
     "ARDOP_END_BUSY",
     "ARDOP_END_BANDWIDTH",
@@ -12316,6 +12330,7 @@ static const char *const lang_key_names[STR_N] = {
     "WL_PASS",
     "WL_CONNECT",
     "WL_STOP",
+    "WL_ANYWAY",
     "WL_TO",
     "WL_SUBJ",
     "WL_TEXT",
