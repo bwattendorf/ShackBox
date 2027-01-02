@@ -1,6 +1,7 @@
 /* The base of a ShackBox app (app_kit.h, docs/APPS.md): main(), the fixed
  * tasks, the radio started as ShackBox starts it, the way back. */
 #define LOG_TAG "app"
+#include "mod_in.h"
 #include "nwp_note.h"
 #include "ontime.h"
 #include "FreeRTOS.h"
@@ -168,8 +169,10 @@ uint32_t app_kit_now_ms(void)
 
 static volatile int batt_off;           /* the battery nearly empty (kit_batt.h): power_task switches off */
 
+static volatile int mod_usb;            /* MOD Input is at USB: said once (#280) */
+
 /* a note over the app's screen for 8 s, plain LVGL as kit_knob_box.c */
-static void batt_note(const char *text)
+static void screen_note(const char *text)
 {
     lv_obj_t *l = lv_label_create(lv_layer_top());
 
@@ -241,7 +244,11 @@ static void gui_task(void *arg)
                     if (kit_batt_second(radio_vd_mv, radio_tx.on, &say))
                         batt_off = 1;
                     if (say)
-                        batt_note(say);
+                        screen_note(say);
+                    else if (mod_usb) {
+                        mod_usb = 0;
+                        screen_note("MOD Input is at USB, but inside an app the PTT sends the microphone");
+                    }
                 }
             }
             if (app_def.gui_tick)
@@ -448,6 +455,9 @@ static void card_ready(void)
                                            a key-up in an app on the frequency it has there; after the region */
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* Busy Lockout too */
+#ifndef APP_KIT_RX_ONLY
+    mod_usb = s.mod_in == MOD_IN_SAVED_USB;         /* not taken over: an app's PTT sends the microphone; only said */
+#endif
     if (tx_guard_enabled())
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);

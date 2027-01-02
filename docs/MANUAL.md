@@ -5115,6 +5115,8 @@ DATA OFF MOD = USB. MIC is the default.
 - Set it back to MIC when you unplug the PC, or the PTT sends silence.
 - Inside a card app the PTT always sends the radio's own microphone,
   whatever MOD Input says.
+- **Inside a card app the PTT sends the microphone**, also at USB. An app
+  started with MOD Input at USB says so for a few seconds.
 - PACKET > PC TX is something else: it is for data programs, and ends after a
   short quiet.
 

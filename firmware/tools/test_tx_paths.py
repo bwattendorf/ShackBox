@@ -1776,6 +1776,11 @@ def main():
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("main.c", "tx_guard_set_4m(s.m4_on);"), ("menu_ui.c", "tx_guard_set_4m(code);")],
        "4 m Transmit is set by its row and the settings alone")
+    kit = files[next(f for f in files if f.name == "app_kit.c")]
+    ok("mod_usb = s.mod_in == MOD_IN_SAVED_USB;" in body(kit, "card_ready") and "screen_note(" in kit,
+       "app_kit.c: a card app started with MOD Input at USB says that its PTT sends the microphone (#280)")
+    ok(not [f.name for f, t in files.items() if "/apps/" in f.as_posix() and re.search(r"\bmod_in_(load|set|unlock)\(", t)],
+       "no card app takes MOD Input over: only the note")
     ok(sorted((f.name, c) for f, t in files.items() for c in re.findall(r"\btx_guard_set_class\([^;{]*;", t)
               if f.name not in ("tx_guard.h", "tx_guard.c"))
        == [("app_kit.c", "tx_guard_set_class(s.us_class);"),     # a card app, from the settings at its start (#280)
