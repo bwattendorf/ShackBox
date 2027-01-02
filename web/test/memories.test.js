@@ -143,7 +143,34 @@ const M = 'CONFIG\\MEMORY.CSV', X = 'CONFIG\\MEMEXT.CSV';
     assert.match(mm.notMemory(calls), /list of call signs.*Memory CH/);
     assert.match(mm.notMemory(calls.replace(/,/g, ';')), /list of call signs/);
     assert.match(mm.notMemory('40750001\r\n#Comment=\r\n#MapRev=6\r\n0000000020' + '00'.repeat(32) + '\r\n'), /\.icf.*Memory CH/);
+    // an .icf of another version: no #MapRev line, or none of the remarks
+    assert.match(mm.notMemory('40750001\r\n#Comment=Home\r\n'), /\.icf/);
+    assert.match(mm.notMemory('40750001\r\n0000000020' + '00'.repeat(32) + '\r\n'), /\.icf/);
+    // a repeater list has frequencies and tones too: it is no memory list
+    const rpt = fs.readFileSync(path.join(ROOT, 'crates/codeplug/tests/data/icom/RPT.csv'), 'latin1');
+    assert.ok(!mm.isIcom(rpt));
+    assert.match(mm.notMemory(rpt), /list of repeaters.*Memory CH/);
+    assert.match(mm.notMemory('Group No,Group Name,Name,Latitude,Longitude\r\n'), /list of positions.*Memory CH/);
+    const chirp = fs.readFileSync(path.join(ROOT, 'crates/codeplug/tests/data/chirp/chirp.csv'), 'latin1');
+    assert.match(mm.notMemory(chirp), /CHIRP.*MEMORY > CHIRP/);
+    assert.match(mm.notMemory('PK\x03\x04\x14\0\0'), /Excel or ZIP.*CSV/);
+    assert.match(mm.notMemory('%PDF-1.7\n'), /not a text file/);
+    assert.match(mm.notMemory('\xFF\xFEG\0r\0'), /not a text file/);
     for (const s of [MEM, EXT, '', 'Group No,Group Name,CH No,Name,Frequency,Repeater Tone,Your Call Sign\r\n']) assert.strictEqual(mm.notMemory(s), '');
+  });
+  await t('files with no channel in them say so, and the open list stays', () => {
+    assert.strictEqual(mm.noList({ mem: MEM, ext: EXT }), '');
+    assert.strictEqual(mm.noList({ mem: MEM, ext: '' }), '');
+    const empty = MEM.split('\n').filter((l) => /^(#|CH)/.test(l)).join('\n');
+    assert.ok(empty);
+    assert.strictEqual(mm.noList({ mem: empty, ext: '' }), '');          // the radio's own, with nothing stored
+    assert.match(mm.noList({ mem: '', ext: EXT }), /MEMEXT\.CSV.*MEMORY\.CSV/);
+    assert.match(mm.noList({ mem: '', ext: '' }), /empty/);
+    assert.match(mm.noList({ mem: 'Dear diary\nnothing today\n', ext: '' }), /no memory channels/);
+    assert.match(mm.noList({ mem: '', ext: '', icom: 'Group No,CH No,Name,Frequency,Repeater Tone\r\n0,0,,,\r\n' }), /no channel stored/);
+    const js = fs.readFileSync(path.join(ROOT, 'web/memories.js'), 'utf8');
+    const open = js.slice(js.indexOf("$('mm-open').addEventListener"), js.indexOf("$('mm-add').addEventListener"));
+    assert.ok(open.indexOf('noList(f)') > 0 && open.indexOf('noList(f)') < open.indexOf('take(f)'));
   });
   await t('nothing is called sent that was not', async () => {
     const go = async (o) => {

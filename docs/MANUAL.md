@@ -2203,7 +2203,10 @@ picker and leave as downloads; nothing is uploaded and nothing is fetched.
   the radio meanwhile, nothing is sent. Any browser can edit the card's
   `MEMORY.CSV` and `MEMEXT.CSV` instead. It also opens an Icom memory file
   (saved by the IC-705's own firmware to the card's `Csv` folder, or by
-  Icom's programming software): its channels become 1 to 100 in the file's
+  Icom's programming software CS-705: choose **Memory CH** there before you
+  export as CSV). Any other file, a call sign or repeater list or CS-705's own
+  `.icf`, is named and nothing is changed; `.icf` files cannot be read yet.
+  The Icom file's channels become 1 to 100 in the file's
   order, with shift, split, tone, narrow FM, skip and a D-STAR channel's
   UR, RPT1 and RPT2. Channels past 100 are left out, and data mode comes in
   as voice; the page says so.

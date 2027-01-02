@@ -126,16 +126,27 @@
   function isIcom(s) {
     var l = (lines(s)[0] || '').replace(/^\u00EF\u00BB\u00BF/, '');
     var h = cells(l, icomSep(l)).map(function (x) { return x.toUpperCase(); });
-    return h.indexOf('FREQUENCY') >= 0 && h.indexOf('REPEATER TONE') >= 0 && h.indexOf('CH') < 0;
+    return h.indexOf('FREQUENCY') >= 0 && h.indexOf('REPEATER TONE') >= 0 && h.indexOf('CH') < 0 && h.indexOf('REPEATER CALL SIGN') < 0;
   }
   /** Why @s is no list of memory channels, a sentence, or '' (a card's file, an Icom memory file, or not known). */
   function notMemory(s) {
     if (isIcom(s)) return '';
     var ls = lines(s), l = (ls[0] || '').replace(/^\u00EF\u00BB\u00BF/, '');
-    if (/^\d{8}$/.test(l) && /^#(Comment|MapRev|EtcData)=/.test(ls[1] || '')) {
+    if (/^PK[\x03\x05]/.test(s)) return 'This is an Excel or ZIP file, not a list this page can read. Save or export the list as a CSV file and open that';
+    if (/\0|^%PDF|^\u00FF\u00FE|^\u00FE\u00FF/.test(s)) return 'This is not a text file, so there is no list in it that this page can read. Pick the CSV file';
+    if (/^\d{8}$/.test(l) && /^(#\w+=|[0-9A-F]{20,}$)/i.test(ls[1] || '')) {
       return 'This is an Icom settings file (.icf), which this page can not read yet. In Icom\'s CS-705 open it, choose Memory CH, export that list as a CSV file, and open the CSV here';
     }
     var h = cells(l, icomSep(l)).map(function (x) { return x.toUpperCase(); });
+    if (h.indexOf('REPEATER CALL SIGN') >= 0) {
+      return 'This is a list of repeaters, not of memory channels. In Icom\'s CS-705 choose Memory CH before you export; the code plug builder reads repeater lists';
+    }
+    if (h.indexOf('LATITUDE') >= 0 && h.indexOf('FREQUENCY') < 0) {
+      return 'This is a list of positions (GPS memories), not of memory channels. In Icom\'s CS-705 choose Memory CH before you export';
+    }
+    if (h.indexOf('LOCATION') >= 0 && h.indexOf('RTONEFREQ') >= 0) {
+      return 'This is a CHIRP file. This page can not read it; the radio can, at MEMORY > CHIRP, and so can the code plug builder';
+    }
     if (h.indexOf('CALL SIGN') >= 0 && h.indexOf('FREQUENCY') < 0) {
       return 'This is a list of call signs, not of memory channels. In Icom\'s CS-705 choose Memory CH before you export';
     }
@@ -200,6 +211,16 @@
     if (full) notes.push(many(full) + ' more than the 100 memories hold were left out');
     if (data) notes.push(many(data) + ' in data mode came in as plain ' + 'voice mode');
     return { rows: rows, bad: bad, notes: notes };
+  }
+
+  /** Why the picked files { mem, ext, icom } hold no list to open, a sentence, or '' (they do, or it is a card's file with nothing stored). */
+  function noList(f) {
+    if (f.icom) return icom(f.icom).rows.length ? '' : 'This is an Icom memory file, but it has no channel stored that this page can read';
+    if (!f.mem.trim()) {
+      return f.ext.trim() ? 'This is MEMEXT.CSV, which has only the shifts and tones. Pick MEMORY.CSV together with it' : 'This file is empty';
+    }
+    if (parse(f.mem, '').rows.length || /^CH,FREQUENCY,MODE/im.test(f.mem)) return '';
+    return 'There are no memory channels in this file. This page opens the card\'s MEMORY.CSV, or the Memory CH list exported from Icom\'s CS-705 as a CSV file';
   }
 
   /** What is wrong with @rows, a sentence each with its channel; [] if the radio takes them. */
@@ -506,6 +527,7 @@
         if (isIcom(s)) f.icom = s; else if (/DUPLEX/i.test(s)) f.ext = s; else f.mem = s;
       }
       e.target.value = '';
+      if (list.length) wrong = wrong || noList(f);
       if (wrong) { say(wrong + '. Nothing here was changed.', true); return; }
       var left = take(f);
       dirty = true;
@@ -522,7 +544,7 @@
   }
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('mm-rows')) page(document);
 
-  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, notMemory: notMemory, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
+  var api = { hz: hz, mhz: mhz, mode: mode, tone: tone, call: call, parse: parse, isIcom: isIcom, notMemory: notMemory, noList: noList, icom: icom, check: check, write: write, crc32: crc32, bytes: bytes,
     text: text, Radio: Radio, openPort: openPort, MODES: MODES, CTCSS: CTCSS, DCS: DCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.memories = api;
 })(typeof self !== 'undefined' ? self : this);
