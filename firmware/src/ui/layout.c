@@ -509,6 +509,19 @@ static lv_obj_t *build_screen(struct parse *m, unsigned len, const char *text, c
 
 /* ------------------------------------------------------------ updating */
 
+/* only when it changes: LVGL draws an object's whole area again each time it
+ * is shown, shown already or not. The panel with the frequency and the
+ * meter was so drawn in every tick, a third of the screen */
+static void show(lv_obj_t *o, bool on)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) != on)
+        return;
+    if (on)
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
 void ui_layout_update(void)
 {
     for (int i = 0; i < live->n; i++) {
@@ -520,10 +533,7 @@ void ui_layout_update(void)
             v.text = "";
         switch (x->kind) {
         case K_PANEL:
-            if (v.enabled)
-                lv_obj_remove_flag(x->obj, LV_OBJ_FLAG_HIDDEN);
-            else
-                lv_obj_add_flag(x->obj, LV_OBJ_FLAG_HIDDEN);
+            show(x->obj, v.enabled);
             break;
         case K_LABEL:
             if (lv_strcmp(lv_label_get_text(x->obj), v.text))
@@ -531,10 +541,7 @@ void ui_layout_update(void)
             break;
         case K_CHIP:
             ui_chip_set_text(x->obj, v.text);
-            if (v.text[0])
-                lv_obj_remove_flag(x->obj, LV_OBJ_FLAG_HIDDEN);
-            else
-                lv_obj_add_flag(x->obj, LV_OBJ_FLAG_HIDDEN);
+            show(x->obj, v.text[0] != 0);
             break;
         case K_FREQ:
             ui_freq_set(x->obj, (uint32_t)v.num);

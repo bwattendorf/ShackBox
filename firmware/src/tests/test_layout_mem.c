@@ -24,7 +24,9 @@ const char *__ubsan_default_options(void)
 /* ---- stand-ins: objects are cells of one array; texts are copied */
 struct cell {
     char text[48];
+    int hidden;
 };
+static int n_flags;                     /* HIDDEN set or cleared: the widget drawn again */
 static struct cell cells[256];
 static int n_cells, n_screens;
 static char said[16][48];               /* every text given to a widget, in order */
@@ -49,6 +51,7 @@ static lv_obj_t *cell(const char *text)
     struct cell *c = &cells[n_cells < 255 ? n_cells++ : 255];
 
     format(c->text, (int)(sizeof c->text), "%s", text ? text : "");
+    c->hidden = 0;
     if (text && text[0] && n_said < 16)
         format(said[n_said++], (int)(sizeof said[0]), "%s", text);
     return (lv_obj_t *)c;
@@ -77,8 +80,20 @@ lv_event_dsc_t *lv_obj_add_event_cb(lv_obj_t *o, lv_event_cb_t cb, lv_event_code
     (void)o, (void)cb, (void)f, (void)u;
     return 0;
 }
-void lv_obj_add_flag(lv_obj_t *o, lv_obj_flag_t f) { (void)o, (void)f; }
-void lv_obj_remove_flag(lv_obj_t *o, lv_obj_flag_t f) { (void)o, (void)f; }
+void lv_obj_add_flag(lv_obj_t *o, lv_obj_flag_t f)
+{
+    if (f & LV_OBJ_FLAG_HIDDEN)
+        ((struct cell *)o)->hidden = 1, n_flags++;
+}
+void lv_obj_remove_flag(lv_obj_t *o, lv_obj_flag_t f)
+{
+    if (f & LV_OBJ_FLAG_HIDDEN)
+        ((struct cell *)o)->hidden = 0, n_flags++;
+}
+bool lv_obj_has_flag(const lv_obj_t *o, lv_obj_flag_t f)
+{
+    return f == LV_OBJ_FLAG_HIDDEN && ((const struct cell *)o)->hidden;
+}
 void lv_obj_align(lv_obj_t *o, lv_align_t a, int32_t x, int32_t y) { (void)o, (void)a, (void)x, (void)y; }
 lv_obj_t *lv_obj_create(lv_obj_t *parent)
 {
@@ -153,12 +168,15 @@ void ui_status_bar_set(lv_obj_t *o, const struct ui_status *s) { (void)o, (void)
 static const char *const binds[] = { "mode" };
 static const char *const actions[] = { "menu" };
 static int gets;
+static const char *value = "USB";
+static bool enabled = true;
 
 static void get(int bind, struct ui_value *v)
 {
     (void)bind;
     gets++;
-    v->text = "USB";
+    v->text = value;
+    v->enabled = enabled;
 }
 
 static void act(int action)
@@ -214,6 +232,38 @@ static void test_built(void)
     CHECK_EQ(host_heap_blocks, blocks);
 }
 
+/* a panel and a chip, updated in every tick: shown or hidden only when that
+ * changes, as LVGL draws all of it again each time */
+static void test_shown_once(void)
+{
+    static const char two[] =
+        "{ \"main\": [\n"
+        "  { \"type\": \"panel\", \"x\": 0, \"y\": 0, \"w\": 480, \"h\": 100, \"bind\": \"mode\", \"children\": [] },\n"
+        "  { \"type\": \"chip\", \"x\": 1, \"y\": 140, \"bind\": \"mode\" },\n"
+        "] }\n";
+    char err[96];
+
+    fresh();
+    CHECK(ui_layout_build(two, &app_, err, sizeof err) != 0);
+    CHECK_STR(err, "");
+    n_flags = 0;
+    for (int i = 0; i < 10; i++)
+        ui_layout_update();
+    CHECK_EQ(n_flags, 0);
+    value = "";                         /* no text: the chip goes, once */
+    for (int i = 0; i < 10; i++)
+        ui_layout_update();
+    CHECK_EQ(n_flags, 1);
+    enabled = false;                    /* ... the panel */
+    for (int i = 0; i < 10; i++)
+        ui_layout_update();
+    CHECK_EQ(n_flags, 2);
+    value = "USB", enabled = true;      /* both back */
+    for (int i = 0; i < 10; i++)
+        ui_layout_update();
+    CHECK_EQ(n_flags, 4);
+}
+
 /* a mistake in the JSON, or in a widget: refused, the parse given back */
 static void test_refused(void)
 {
@@ -258,6 +308,7 @@ static void test_no_room(void)
 int main(void)
 {
     test_built();
+    test_shown_once();
     test_refused();
     test_no_room();
     return check_done("layout_mem");
