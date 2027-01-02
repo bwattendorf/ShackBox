@@ -1,0 +1,8 @@
+# A second list for the simulator (docs/SCANNER.md, several lists).
+# Made-up channels: not any agency's frequencies.
+SET,RESUME_S,5
+FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
+154.250000,FM,Mutual Aid,COUNTY,0,0
+154.300000,FM,Engine 1,TOWN,0,0
+154.350000,FM,Engine 2,TOWN,0,0
+155.200000,FM,Tac 2 as well,TOWN,0,0

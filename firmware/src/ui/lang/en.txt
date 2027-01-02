@@ -1213,7 +1213,6 @@ SCANNER_VOICE=VOICE
 SCANNER_DATA=DATA
 SCANNER_NO_SYNC=NO SYNC
 SCANNER_NOTHING_TO_SCAN=ALL GROUPS OFF
-SCANNER_FROM_FILE=%s: %d ch, %d groups, %d bad
 SCANNER_FROM_MEMORY=No list file: %d memory channels
 SCANNER_TG_FROM=TG %u from %u
 SCANNER_TO_FROM=to %u from %u
@@ -4623,6 +4622,8 @@ SCANNER_GROUPS_OFF=%d OFF: ALL ON
 SCANNER_BAND_ENTER=MHz: low-high/step kHz (144-146/12.5)
 # a frequency, or a repeater, the card's list has already
 SCANNER_IN_LIST=%s is in the list already
+# several lists (#293), a line each, in scanner_ui.c's order (T_*): keys, then what the page says
+SCANNER_LISTS=LISTS\nSETS\n%d channels, about %d s a pass\nNothing is on: choose in SOURCE\nRename or delete which list?\nAdd %s to which list?\nName: 8 of A-Z 0-9 - at most\n9 lists at most\n%s leaves the scanner. %s.OLD stays on the card.\nSCANNER: rename it on a PC only\nLines left out: %d
 
 # src/app/memory_ui.c: the repeater in use into REPEATER.CSV (#263)
 MEM_TO_REPEATERS=SAVE TO REPEATERS

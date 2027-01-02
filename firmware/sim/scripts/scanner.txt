@@ -8,6 +8,11 @@
 
 busy none
 utc 2026-12-16 14:46:55
+# the AF knob pushed: it is SQL, and turned up (0: everything open, #286)
+ui key AF/RF-SQL_push
+wait 200
+ui dial AF 70
+wait 4000
 ui key SCAN
 wait 300
 shot scanner_01_scan_page.png
@@ -59,8 +64,8 @@ wait 300
 ui key EXIT
 wait 300
 shot scanner_08_stopped.png
-# SOURCE (#261): its keys; 2 m FM, one of its two groups off and the key
-# that turns it on; a band typed; ADD with a name; the memories
+# SOURCE (#261, #293): the lists there are and which are on; the sets;
+# 2 m FM alone, one of its two groups off and the key that turns it on
 ui key SCAN
 wait 300
 ui touch 200 244
@@ -69,8 +74,17 @@ ui touch 420 64
 wait 300
 shot scanner_09_source.png
 
-ui touch 83 116
-wait 1500
+# SCANNER off, the sets' view, 2 m FM on, shut
+ui touch 83 68
+wait 900
+shot scanner_09b_none_on.png
+ui touch 54 246
+wait 300
+ui touch 395 68
+wait 900
+shot scanner_09c_sets.png
+ui touch 430 246
+wait 900
 shot scanner_10_2m.png
 ui touch 95 148
 wait 300
@@ -80,7 +94,9 @@ wait 300
 shot scanner_12_all_on.png
 ui touch 420 64
 wait 300
-ui touch 395 68
+ui touch 54 246
+wait 300
+ui touch 239 68
 wait 300
 shot scanner_13_band.png
 
@@ -112,27 +128,98 @@ wait 60
 ui touch 331 240
 wait 1500
 shot scanner_14_band_scan.png
-# ADD: the channel being received, under the name offered
+# ADD: the channel being received, into which list, under the name offered
 busy 145500000
 wait 60000
 ui touch 420 64
 wait 300
+ui touch 54 246
+wait 300
 shot scanner_15_add.png
-ui touch 190 246
+ui touch 283 246
+wait 300
+shot scanner_15b_which_list.png
+ui touch 83 68
 wait 300
 shot scanner_16_add_name.png
 ui touch 331 240
 wait 600
 shot scanner_17_added.png
 busy none
-# the list has it now; MEMORY last
+# several at once: SCANNER, FIRE and 2 m FM; which list a stop came from
 ui touch 420 64
+wait 300
+ui touch 54 246
 wait 300
 ui touch 83 68
 wait 900
-shot scanner_18_list.png
+ui touch 239 68
+wait 1200
+shot scanner_18_lists_on.png
+ui touch 430 246
+wait 900
+shot scanner_18b_several.png
+busy 154250000
+wait 30000
+shot scanner_18c_stop_in_fire.png
+busy none
+wait 8000
+# the groups' last tile: the next list's groups
+ui touch 443 148
+wait 300
+shot scanner_18d_next_groups.png
+# a new list, TRAIN; EDIT: renamed TRAIN2, then deleted, the key touched twice
 ui touch 420 64
 wait 300
-ui touch 240 68
+ui touch 395 68
+wait 300
+ui touch 219 120
+wait 60
+ui touch 174 120
+wait 60
+ui touch 39 160
+wait 60
+ui touch 354 120
+wait 60
+ui touch 264 200
+wait 60
+shot scanner_20_new_name.png
+ui touch 331 240
+wait 1500
+shot scanner_21_new_list.png
+ui touch 144 246
+wait 4000
+shot scanner_22_edit.png
+ui touch 395 68
+wait 300
+shot scanner_23_one.png
+ui touch 83 116
+wait 300
+ui touch 84 80
+wait 60
+shot scanner_23b_rename.png
+ui touch 331 240
+wait 1500
+shot scanner_23c_renamed.png
+ui touch 144 246
+wait 4000
+ui touch 395 68
+wait 300
+ui touch 239 116
+wait 300
+shot scanner_24_delete_sure.png
+ui touch 239 116
+wait 1500
+shot scanner_25_deleted.png
+# MEMORY alone, and again: the lists as they were
+ui touch 54 246
+wait 300
+ui touch 83 68
 wait 900
 shot scanner_19_memory.png
+ui touch 420 64
+wait 300
+shot scanner_19b_memory_source.png
+ui touch 83 68
+wait 900
+shot scanner_26_lists_again.png

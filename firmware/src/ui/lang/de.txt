@@ -772,7 +772,6 @@ SCANNER_OTHER_CODE=ANDERER CODE: übersprungen
 SCANNER_DATA=DATEN
 SCANNER_NO_SYNC=KEINE SYNC
 SCANNER_NOTHING_TO_SCAN=ALLE GRUPPEN AUS
-SCANNER_FROM_FILE=%s: %d Kan., %d Gruppen, %d fehlerhaft
 SCANNER_FROM_MEMORY=Keine Listendatei: %d Speicherkanäle
 SCANNER_HEARD=Gehört (nur Empfang)
 SCANNER_NOTHING_HEARD=Nichts gehört (nur Empfang)

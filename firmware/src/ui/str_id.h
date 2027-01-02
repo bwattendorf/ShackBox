@@ -1146,7 +1146,6 @@ enum str_id {
     STR_SCANNER_DATA,
     STR_SCANNER_NO_SYNC,
     STR_SCANNER_NOTHING_TO_SCAN,
-    STR_SCANNER_FROM_FILE,
     STR_SCANNER_FROM_MEMORY,
     STR_SCANNER_TG_FROM,
     STR_SCANNER_TO_FROM,
@@ -3074,6 +3073,7 @@ enum str_id {
     STR_SCANNER_GROUPS_OFF,
     STR_SCANNER_BAND_ENTER,
     STR_SCANNER_IN_LIST,
+    STR_SCANNER_LISTS,
     STR_MEM_TO_REPEATERS,
     STR_MEM_RPT_PLACE,
     STR_RTTY_SHIFT,
@@ -5551,7 +5551,6 @@ enum str_id {
 #define STR_SCANNER_DATA_EN "DATA"
 #define STR_SCANNER_NO_SYNC_EN "NO SYNC"
 #define STR_SCANNER_NOTHING_TO_SCAN_EN "ALL GROUPS OFF"
-#define STR_SCANNER_FROM_FILE_EN "%s: %d ch, %d groups, %d bad"
 #define STR_SCANNER_FROM_MEMORY_EN "No list file: %d memory channels"
 #define STR_SCANNER_TG_FROM_EN "TG %u from %u"
 #define STR_SCANNER_TO_FROM_EN "to %u from %u"
@@ -7479,6 +7478,7 @@ enum str_id {
 #define STR_SCANNER_GROUPS_OFF_EN "%d OFF: ALL ON"
 #define STR_SCANNER_BAND_ENTER_EN "MHz: low-high/step kHz (144-146/12.5)"
 #define STR_SCANNER_IN_LIST_EN "%s is in the list already"
+#define STR_SCANNER_LISTS_EN "LISTS\nSETS\n%d channels, about %d s a pass\nNothing is on: choose in SOURCE\nRename or delete which list?\nAdd %s to which list?\nName: 8 of A-Z 0-9 - at most\n9 lists at most\n%s leaves the scanner. %s.OLD stays on the card.\nSCANNER: rename it on a PC only\nLines left out: %d"
 #define STR_MEM_TO_REPEATERS_EN "SAVE TO REPEATERS"
 #define STR_MEM_RPT_PLACE_EN "Save where the radio is now as its place?\n%s, %s\n\nNO: saved without a place."
 #define STR_RTTY_SHIFT_EN "SHIFT"
@@ -9950,7 +9950,6 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_DATA",
     "SCANNER_NO_SYNC",
     "SCANNER_NOTHING_TO_SCAN",
-    "SCANNER_FROM_FILE",
     "SCANNER_FROM_MEMORY",
     "SCANNER_TG_FROM",
     "SCANNER_TO_FROM",
@@ -11878,6 +11877,7 @@ static const char *const lang_key_names[STR_N] = {
     "SCANNER_GROUPS_OFF",
     "SCANNER_BAND_ENTER",
     "SCANNER_IN_LIST",
+    "SCANNER_LISTS",
     "MEM_TO_REPEATERS",
     "MEM_RPT_PLACE",
     "RTTY_SHIFT",

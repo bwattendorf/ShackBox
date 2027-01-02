@@ -772,7 +772,6 @@ SCANNER_OTHER_CODE=OTRO CÓDIGO: omitido
 SCANNER_DATA=DATOS
 SCANNER_NO_SYNC=SIN SINC
 SCANNER_NOTHING_TO_SCAN=TODOS LOS GRUPOS OFF
-SCANNER_FROM_FILE=%s: %d can., %d grupos, %d erróneos
 SCANNER_FROM_MEMORY=Sin archivo de lista: %d canales de memoria
 SCANNER_HEARD=Escuchado (solo recepción)
 SCANNER_NOTHING_HEARD=Nada escuchado (solo recepción)

@@ -251,7 +251,7 @@ scan.c:advance: radio_mode_ok
 scan.c:next_mem: memory_get
 scan_start: memory_get radio_mode_ok
 scanner_list_from_mem: memory_get
-scanner_set_list: radio_can_tune
+scanner_sets.c:add_runs: radio_can_tune
 voice_set_next_filter: -
 stn_sending: stn_own_sending
 stn_pick_open: =stn_touch:3 text_pick call_alert_ui.c:pick pick_card

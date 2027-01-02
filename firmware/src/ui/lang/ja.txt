@@ -1223,7 +1223,6 @@ SCANNER_VOICE=音声
 SCANNER_DATA=データ
 SCANNER_NO_SYNC=同期なし
 SCANNER_NOTHING_TO_SCAN=全グループOFF
-SCANNER_FROM_FILE=%s: %d ch、%d グループ、不正 %d
 SCANNER_FROM_MEMORY=リストなし: メモリー %d ch
 SCANNER_TG_FROM=TG %u 送信元 %u
 SCANNER_TO_FROM=宛先 %u 送信元 %u
@@ -4617,6 +4616,7 @@ SCANNER_SOURCE=対象
 SCANNER_GROUPS_OFF=%dオフ: 全オン
 SCANNER_BAND_ENTER=MHz: 下端-上端/ステップkHz (144-146/12.5)
 SCANNER_IN_LIST=%s はすでに一覧にあります
+SCANNER_LISTS=リスト\nセット\n%d ch、1周 約 %d 秒\nすべてオフ: 「対象」で選択\n名前変更または削除するリストを押す\n%s をどのリストに追加?\nリスト名: A-Z 0-9 - 8文字まで\nリストは9個まで\n%s はスキャンされません。%s.OLD はカードに残ります。\nSCANNER の名前はPCで変更\n%d 行を除外
 
 # src/app/memory_ui.c: the repeater in use into REPEATER.CSV (#263)
 MEM_TO_REPEATERS=レピーター一覧に保存
