@@ -141,12 +141,12 @@ static void on_track(lv_event_t *e)
 #define WHY_MS     4000                 /* the dial turned without TRACK: how it tunes, shown this long */
 
 static uint32_t why_at;
-static int why;
+static int why, why_shown;
 
 /* without TRACK the dial tunes nothing (sat_trk_dial): the page says what does */
 static void turned(void)
 {
-    if (!s.track) {
+    if (!s.track && s.state == SAT_ST_OK) {       /* else the line says what is missing */
         why = 1;
         why_at = lv_tick_get();
     }
@@ -403,8 +403,11 @@ void sat_ui_update(void)
     if (!u.built)
         return;
     sat_trk_get(&s);
-    if (!memcmp(&s, &shown, sizeof s))
+    if (why && (s.track || lv_tick_get() - why_at >= WHY_MS))
+        why = 0;
+    if (!memcmp(&s, &shown, sizeof s) && why == why_shown)
         return;
+    why_shown = why;
     /* only whole seconds change the text; the plot redrawn with them */
     for (int i = 0; i < SAT_ROWS; i++) {
         const struct sat_row *r = &s.rows[i];
@@ -510,8 +513,6 @@ void sat_ui_update(void)
             lv_snprintf(t, sizeof t, tr(STR_SAT_SEARCHING_OF), s.searched, s.loaded);
             n = t;
         }
-        if (why && (s.track || lv_tick_get() - why_at >= WHY_MS))
-            why = 0;
         if (why)
             n = tr(STR_SAT_TRACK_FOR_DIAL);
         lv_label_set_text(u.note, n);
