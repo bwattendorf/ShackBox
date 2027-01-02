@@ -1178,8 +1178,16 @@ def main():
     # cellular out of them
     sets_s = strip_comments((root / "app/scanner_sets.c").read_text())
     ok("!scanner_hz_blocked(hz)" in body(sets_s, "scanner_rx_range"), "scanner_sets.c scanner_rx_range(): the cellular block")
-    for fn in ("scanner_set_list", "scanner_band_parse", "scanner_band_list"):
+    for fn in ("add_runs", "scanner_band_parse", "scanner_band_list"):
         ok("scanner_rx_range(" in body(sets_s, fn), "scanner_sets.c %s(): the receiver's ranges" % fn)
+    # ... and nothing else there puts a channel in a list (the sets, alone
+    # and several at once, both go through add_runs)
+    adds = len(re.findall(r"\bscanner_(?:ch|band)_add\s*\(", sets_s))
+    ok(adds == 3 and adds == sum(len(re.findall(r"\bscanner_(?:ch|band)_add\s*\(", body(sets_s, fn)))
+                                 for fn in ("add_runs", "scanner_band_list")),
+       "scanner_sets.c: channels only from add_runs() and scanner_band_list()")
+    for fn in ("scanner_set_list", "scanner_sets_add"):
+        ok("add_runs(" in body(sets_s, fn), "scanner_sets.c %s(): by add_runs()" % fn)
 
     def transmit_word(n):
         words = n.lower().split("_")
