@@ -38,7 +38,8 @@ option 2).
    `tx_guard_freq`; if any would leave the allocation the sweep is
    refused. So the sweep covers the band the dial is in: 20 m is 14.001 to
    14.349 MHz in 14.5 kHz steps, 2 m 144.001 to 147.999 MHz in 166.7 kHz
-   steps. 60 m is not in the plan and is refused.
+   steps. 60 m is refused: in no plan but
+   Canada's, and locked there (docs/TX_60M.md).
 3. **The radio loop opens it** in tx_guard (`tx_guard_sweep_begin`):
    refused if an hour already had 6 sweeps (TXG_BUDGET), if the last
    sweep ended under 60 s ago (TXG_TOO_SOON), or nobody touched the radio

@@ -3122,5 +3122,6 @@ their dates and commits as recorded.
 - Not CAP: it takes only radios from its approved list. Not GMRS, FRS, CB or
   marine either: those services need type-approved radios.
 - More country plans: Australia, New Zealand, single European countries.
-- 60 m by country: refused in every plan today; each country has its own
-  channels, power and width.
+- 60 m by country: Canada's plan has it, locked until the bench check (#299,
+  firmware/docs/TX_60M.md). Refused in every other plan; each country has its
+  own channels, power and width.

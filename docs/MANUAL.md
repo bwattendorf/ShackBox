@@ -647,8 +647,8 @@ the **Beta bug report** form:
   back. Any plan can be chosen from the USB console too,
   with Transmit OFF (`tx region us`, `ca`, `uk`, `eu` or `jp`). Canada's
   plan has the US plan's band edges (RBR-4, July 2022) without its 630 m
-  switch; 60 m is left out of both. Whatever the
-  plan, **keep to your own licence**: apart from US License Class
+  switch, and 60 m, which is still locked (below); no other plan has 60 m.
+  Whatever the plan, **keep to your own licence**: apart from US License Class
   above, the plans do not know your licence class. The plan you choose is kept for the next start. Status:
   PC-tested, radio check pending.
   **Own a European, UK or other non-US IC-705?** Help it get its own plan:
@@ -658,6 +658,25 @@ the **Beta bug report** form:
    with GitHub's "Region code" issue form. Do not send the "EEPROM
   tag" line or your serial number. Maintainers turn the two lines into a
   table entry with `tools/region_code_line.py`.
+- **60 m (5.3 MHz), Canada's plan only.** **Locked** until it has been
+  checked on the bench ("60 m: not bench-checked yet"): no radio transmits
+  there yet. Receiving works. When it opens, it follows Canada's rule (RBR-4,
+  Issue 3): 5351.5-5366.5 kHz, tuned freely, and four channels with their
+  centre on 5332, 5348, 5373 and 5405 kHz; SSB voice, CW and data, at most
+  2.8 kHz wide. The **whole signal** must be inside, not only the dial:
+
+  | | In 5351.5-5366.5 kHz, dial | On the channels, dial |
+  |---|---|---|
+  | USB voice | 5351.5 to 5363.6 | 5330.5, 5346.5, 5371.5, 5403.5 |
+  | LSB voice | 5354.4 to 5366.5 | 5333.5, 5349.5, 5374.5, 5406.5 |
+  | FT8 and other data, USB | 5351.5 to 5363.7 (FT8: 5357) | 5330.6, 5346.6, 5371.6, 5403.6 |
+  | WSPR | 5351.5 to 5364.8 (TUNE: 5364.7) | 5330.6 to 5331.7 and so on |
+  | CW | 5352.5 to 5365.5 | 5332, 5348, 5373, 5405 |
+
+  Refused there: AM, FM, digital voice, SSTV, Hell, RTTY, and SSB with TX
+  Bandwidth at WIDE, 4 or 5 kHz. The limit is 100 W ERP, which this radio's
+  10 W reaches only with an amplifier or a beam: that, your certificate (not
+  Basic alone), and giving way to the band's other services are up to you.
 - **4 m (70 MHz).** Not a US amateur band, so never on a radio with the US
   plan. With the UK or European plan there is **SET > Function > 4 m
   Transmit**, OFF by default, with a warning first: not every country allows
@@ -1188,6 +1207,9 @@ the scanner.
   Council and wait 30 days first. Transmit there has been measured at 0.3 W,
   but not tried with a filter or an antenna. All of it is in
   `firmware/docs/TX_630M.md` in the source.
+- **60 m (5.25 to 5.45 MHz)** has no key of its own either: F-INP and `5.357`
+  MHz. The band then reads 60M, in USB. Receive only, for now; to transmit
+  there see [Band and legal notes](#band-and-legal-notes).
 - **Touch the kHz digits:** the tuning step (TS) on or off. **Hold them:**
   the TS popup, to pick the step.
 - **Touch the mode:** the **MODE** popup (with SHAPE, SOFT or SHARP, for
@@ -1594,7 +1616,7 @@ The rows, top to bottom:
 | TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first). After an SWR trip a box says so on every page, with RESET | Transmit: bench only |
-| TX Band Plan | The transmit band plan in force: US, Canada, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A second touch by hand, with Transmit OFF, lets you pick the country of your licence: US, Canada, UK or EU. A radio whose code is known offers only plans within its own (a US radio: US and Canada). From the USB console, with Transmit OFF: `tx region us`, `ca`, `uk`, `eu`, `jp`. On a Japanese radio: "Japan (locked)" | Transmit: bench only |
+| TX Band Plan | The transmit band plan in force: US, Canada, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A second touch by hand, with Transmit OFF, lets you pick the country of your licence: US, Canada, UK or EU. A radio whose code is known offers only plans within its own (a US radio: US, and Canada). From the USB console, with Transmit OFF: `tx region us`, `ca`, `uk`, `eu`, `jp`. On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
 | Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
@@ -3043,7 +3065,8 @@ them that could transmit goes through the same transmit guard (Transmit OFF unti
 #### FT8 (and FT4)
 
 DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles). **TUNE**
-goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
+goes to the band's FT8 (or FT4) dial frequency in USB (FT8 on 60 m, with
+Canada's transmit plan: 5.357 MHz). Decodes are listed,
 with a waterfall; the GPS's time sets the slots, or a PC's where the GPS
 has no fix ([SET > Time Set](#set--time-set)); with neither: "No UTC time: the GPS on". **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. SET > Function > FT8 in Background keeps decoding with the page closed.
 Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
@@ -3075,7 +3098,8 @@ PC-tested, radio check pending.)
 #### WSPR
 
 DIGITAL > WSPR: WSPR receive in 2-minute slots. **TUNE** goes to the band's
-WSPR frequency in USB (0.4742 MHz when you are on 630 m); decodes show the
+WSPR frequency in USB (0.4742 MHz when you are on 630 m, 5.3647 MHz on 60 m
+with Canada's transmit plan); decodes show the
 call, grid, power, SNR and drift.
 **MARS** shows MarsChat text carried in WSPR frames. FT8 and WSPR share the
 receiver's memory: close one to use the other. Status: **Tested on the

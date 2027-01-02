@@ -26,7 +26,9 @@ IC-705's own plan for that region AND the law; host-tested edge by edge
 | Narrowest (`narrow`) | 1.810-1.825 | 3.500-3.540 | 7.000-7.100 | 50-52 | 144-146 | 430-431, 432-440 | US AND UK AND EU AND stock plan 4 |
 | Japan (`jp`) | 1.800-1.875, 1.9075-1.9125 | six pieces 3.500-3.805 | 7.000-7.200 | 50-54 | 144-146 | 430-440 | MIC 告示第80号 (as amended 2025-07-17) |
 
-60 m is refused in every plan. 4 m (70.000-70.500) is only in the UK
+60 m is only in Canada's plan (RBR-4; its other bands have the US plan's
+edges) and locked there ("60 m: not bench-checked yet") until the bench check
+of docs/TX_60M.md; every other plan refuses it. 4 m (70.000-70.500) is only in the UK
 plan and locked there ("4 m: not bench-checked yet") until the bench
 check of docs/TX_4M.md; until then the one way to key it, on any plan but
 a J radio's, is the USB console's `tx bench4m on` (Transmit OFF to start

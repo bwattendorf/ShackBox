@@ -140,7 +140,7 @@ turned on (B1; remembered since 2026-12-26), the band plans (B4), B12, B14 to B1
 | B12 | TX on Test FPGA | everything on an `FPGATEST.BIN` that is not the release's (SHA-256) | SET > Function > TX on Test FPGA, every start (APP.BIN only, A1) |
 | B13 | FreeDV | not in APP.BIN; FREEDV.BIN not on the card | build it, `gen_tx unlock freedv`, then A1 |
 | B14 | HF sideband not checked (`TX_GUARD_HF_SIDEBAND_CHECKED 0`) | SSB/data within 3 kHz of an HF band edge (e.g. 14.348 USB, 3.999 LSB) | build flag after the tinySA sideband step |
-| B15 | 60 m | all of 5.3 MHz | needs a channel table (code) |
+| B15 | 60 m | all of 5.3 MHz; in Canada's plan locked, `TX_GUARD_60M_CHECKED 0` (2027-01-02, #299) | Canada: the bench check, firmware/docs/TX_60M.md, USB `tx bench60m on [PCT]`. Every other plan: no |
 | B16 | 420-430 MHz | 420-430 | build flag (no stock plan allows it) |
 | B17 | 4 m | 70.0-70.5 (UK plan only) | USB `tx bench4m on` |
 | B18 | Automatic-source limits | per-source tries, hourly counts, gaps; idle 10 min | code change (tested numbers) |
