@@ -3296,6 +3296,72 @@ def main():
         hit = re.search(entry, s2)
         ok(q.exists() and hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
 
+    # -- DV GW > LIVE (app/hs_live*, #289): a page that shows, and one key
+    # RADIO / TERMINAL / HOTSPOT over the switches there were. It names no
+    # way to the transmitter; RF TX is turned on by the touch on START
+    # alone, after everything it needs was looked at again; RADIO and
+    # TERMINAL turn it off, TERMINAL before it links; opening the page, its
+    # tick, a call touched and a saved setup turn no switch and do not tune
+    lv = strip_comments((root / "app/hs_live_ui.c").read_text(errors="replace"))
+    lp = strip_comments((root / "app/hs_live.c").read_text(errors="replace"))
+    lp0 = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', lp)
+    lv0 = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', lv)
+    for name, t in (("app/hs_live.c", lp0), ("app/hs_live_ui.c", lv0)):
+        hit = re.search(entry, t)
+        ok(hit is None, "%s names a transmit entry point (%s)" % (name, hit.group(0) if hit else ""))
+        hit = re.search(r"\b(tx_guard_(?!enabled\b)\w+|radio_(?!request\b|can_tune\b|mode_ok\b|cp_hand\b)\w+|hotspot_(tx|fm)_unlock|"
+                        r"nt_unlock|hs_air_(?!lacks\b)\w+|duplex_\w+|txfreq_\w+|hsx_tx_pct|hsx_tot_min)\b", t)
+        ok(hit is None, "%s: only looks at the transmitter's state (%s)" % (name, hit.group(0) if hit else ""))
+    ok(not re.search(r"\bhotspot_link|\bnt_set_on|\bsettings_(set|update)|\bradio_request", lp), "hs_live.c: decides, sets nothing itself")
+    sw = body(lp, "hsl_switches")
+    ok("uint8_t on = mode == HSL_HOTSPOT;" in sw and "s->hsx_relay = s->hsx_rf_tx = on;" in sw and len(re.findall(r"[^=!<>]=[^=]", sw)) == 3,
+       "hsl_switches(): RELAY and RF TX on for HOTSPOT alone, nothing else set")
+    need_b = body(lp, "hsl_need")
+    at = [need_b.find(w) for w in ("r->scout", "r->ptt_taken", "!r->call_ok", "hs_set_cfg(s, 1, r->unlocked, &c)", "hs_route_net(&c)",
+                                   "r->enabled != 1", "!s->hsx_rx_hz", "r->lacks & HSM_BIT(m)", "r->takes(")]
+    ok(-1 not in at and at == sorted(at) and need_b.count("HSL_OK") == 1,
+       "hsl_need(): all of Scout, the PTT, the call, the route and its lock, Transmit ON, FREQ, who we are, the radio (%s)" % at)
+    st = body(lv, "on_start")
+    at = [st.find(w) for w in ("missing(&s, ", "if (r == HSL_OK)", "tune_hotspot(&s)", "if (r)", "nt_set_on(0);",
+                               "switches(HSL_HOTSPOT)", "hotspot_link(1);")]
+    ok(-1 not in at and at == sorted(at) and re.search(r"if \(r\)\s*return;", st) is not None and
+       re.search(r"if \(switches\(HSL_HOTSPOT\)\) \{[^}]*return;\s*\}", st) is not None,
+       "hs_live_ui.c on_start(): looked at again, the radio there, the PTT the radio's, the switches, then LINK (%s)" % at)
+    ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 2 and "ask_open();" in body(lv, "on_mode"),
+       "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key alone asks")
+    ok(re.search(r"if \(why != HSL_OK\) \{[^}]*LV_OBJ_FLAG_CLICKABLE\);\s*\}", body(lv, "ask_open")) is not None,
+       "hs_live_ui.c ask_open(): no START while something is missing")
+    ok(re.findall(r"\bswitches\((HSL_\w+)\)", lv) == ["HSL_RADIO", "HSL_TERMINAL", "HSL_HOTSPOT"] and
+       len(re.findall(r"HSL_HOTSPOT\)", st)) == 1, "hs_live_ui.c: the switches set by the three keys alone")
+    gt = body(lv, "go_terminal")
+    at = [gt.find(w) for w in ("switches(HSL_TERMINAL)", "nt_set_on(1);", "if (!nt_is_on())", "hotspot_link(1);")]
+    ok(-1 not in at and at == sorted(at) and re.search(r"if \(switches\(HSL_TERMINAL\)\) \{[^}]*return;\s*\}", gt) is not None and
+       re.search(r"if \(!nt_is_on\(\)\) \{[^}]*return;\s*\}", gt) is not None,
+       "hs_live_ui.c go_terminal(): RF TX off first, Terminal on, and only then LINK (%s)" % at)
+    gr = body(lv, "go_radio")
+    ok(all(w in gr for w in ("nt_set_on(0);", "hotspot_link(0);", "switches(HSL_RADIO);")), "hs_live_ui.c go_radio(): all off")
+    ok(re.findall(r"\bhotspot_link\((\d)\)", lv) == ["0", "1", "1"] and re.findall(r"\bnt_set_on\((\d)\)", lv) == ["0", "1", "0"],
+       "hs_live_ui.c: LINK and Terminal turned by those three alone")
+    # the receiver: two places, each refused while transmitting, off a code
+    # plug channel first, simplex and no tone (the channel zeroed) to the
+    # hotspot's own FREQ, back by what MIC V/M kept
+    tu, gb = body(lv, "tune_hotspot"), body(lv, "give_back")
+    at = [tu.find(w) for w in ("memset(&c, 0, sizeof c);", "c.hz = s->hsx_rx_hz;", "if (mem_extra_busy())", "cp_tune_leave(",
+                               "radio_request(c.hz, c.mode);", "mem_extra_apply(&c);")]
+    ok(-1 not in at and at == sorted(at), "hs_live_ui.c tune_hotspot(): as RPT DIR's listen(), to FREQ, simplex (%s)" % at)
+    at = [gb.find(w) for w in ("mem_extra_busy() || hotspot_air_busy()", "radio.hz != before.hot_hz", "cp_tune_leave(",
+                               "radio_request(before.hz, before.mode);", "mem_extra_vfo_back(")]
+    ok(-1 not in at and at == sorted(at), "hs_live_ui.c give_back(): not while transmitting, not over the operator's own tuning (%s)" % at)
+    ok(len(re.findall(r"\bradio_request\(", lv)) == 2, "hs_live_ui.c: tunes in those two alone")
+    fv = body(lv, "on_fav")
+    ok("hs_saved_use(&s, " in fv and not re.search(r"hsx_|\bhotspot_|\bnt_|\bswitches|\bradio_", fv),
+       "hs_live_ui.c on_fav(): a saved setup as SAVED's USE takes it, no switch")
+    for fn in ("hs_live_ui_open", "hs_live_ui_update", "rows_read", "on_last", "on_map", "texts"):
+        ok(not re.search(r"\b(hotspot_link|nt_set_on|switches|settings_(set|update)|radio_request|tune_hotspot|go_\w+|on_start|on_mode\()\b",
+                         body(lv, fn)), "hs_live_ui.c %s(): turns nothing on" % fn)
+    ok("settings_" not in body(strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace")), "on_live"),
+       "hotspot_ui.c: the LIVE key only opens the page")
+
     # -- MENU > TOOLS > TUNER: locked, and no way out at all
     entry = (r"\b(radio_tx_ask\w*|radio_want_tx\w*|tx_guard_may_key|tx_guard_keyed|tx_guard_ptt|tx_guard_set_\w+|"
              r"tx_guard_clear|tx_guard_operator|tx_guard_sweep_\w+|tx_guard_test_fpga_allow|tx_enable_\w+|"
