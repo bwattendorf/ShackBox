@@ -2641,22 +2641,27 @@ what the radio is. **PC-tested, radio check pending.**
 - The mode key is lit for what the radio is now:
   - **RADIO**: an ordinary radio. The link, TERM, RELAY and RF TX are off, and
     you get back the frequency, mode, shift and tone from before HOTSPOT
-    (unless you have tuned elsewhere, or came from a code plug channel).
+    (unless you have tuned elsewhere, or came from a code plug channel). A
+    shift, tone or call sign you changed meanwhile stays as you set it.
   - **TERMINAL**: the radio itself is the handheld. Your microphone and PTT go
     to the network over Wi-Fi. RELAY and RF TX are off: nothing goes on the
     air.
   - **HOTSPOT**: it relays for your handheld. **This transmits.** It first
-    shows the frequency, TX MODE, TX POWER and time limit, and what is still
-    missing, such as Transmit OFF, no FREQ or no DMR ID. **START** then tunes
-    the radio to FREQ in TX MODE, simplex, and turns RELAY, RF TX and LINK on.
-    The handheld must be in the same mode, and every call still goes through
-    the whole transmit check.
+    shows the network and talk group, the frequency, TX MODE, TX POWER and
+    time limit, and what is still missing, such as Transmit OFF, no FREQ, a
+    FREQ outside the band or your licence class, or no DMR ID. **START** then
+    tunes the radio to FREQ in TX MODE, simplex, and turns LINK, RELAY and RF TX
+    on. If a value shown was changed meanwhile, START shows the question again
+    instead. The handheld must be in the same mode, and every call still goes
+    through the whole transmit check.
 
   None of the three is lit when you set the switches another way, for example
   LINK alone to listen. The link stays when you change between TERMINAL and
-  HOTSPOT. After a power-on it is always RADIO. RELAY and RF TX stay as HOTSPOT
-  set them, as they do in SETUP, so a later LINK ON puts calls on the air
-  again; touch RADIO to end with them off.
+  HOTSPOT. After a power-on it is always RADIO. What START turned on is not
+  saved: it ends with LINK off, RADIO, TERMINAL or the power switch, and a later
+  LINK ON only listens. SETUP shows RELAY and RF TX ON meanwhile; a touch there
+  turns them off. RELAY and RF TX that you turned on in SETUP yourself are
+  saved, and LINK ON uses them again; RADIO and TERMINAL turn those off too.
 - **RPT DIR** opens the [repeater list](#rpt-dir): touch one to go to its
   frequency, shift and tone.
 
@@ -2719,7 +2724,8 @@ what the radio is. **PC-tested, radio check pending.**
     (`tools/dv_capture.py`, docs/HS_NETWORKS.md).
 - **SETUP**, RF page (the key left of return): each DV mode on or off,
   RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
-- **RELAY ON** sends the calls the radio hears on FREQ to the network:
+- **RELAY ON** sends the calls the radio hears on FREQ to the network (on
+  another frequency, such as a repeater's, they stay there; with no FREQ set, on any):
   D-STAR to DExtra, DMR to DMR, YSF to YSF, M17 to M17, and NXDN reframed
   to DMR or YSF. This is not a transmission on the air. Anything else needs XCODE.
 - **XCODE ON** converts the voice between modes, so a DMR handheld can talk
