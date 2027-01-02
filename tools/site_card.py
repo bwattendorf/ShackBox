@@ -48,6 +48,7 @@ firmware tree; default: this checkout's firmware/).
 Files a previous run put there are replaced, and a splash or app a previous
 release had and this one has not is removed; nothing else in card/ is
 touched. Standard library only.
+An online update after the release: tools/site_card_update.py.
 
 Exit status: 0 copied, 1 usage, 2 refused (nothing written).
 """
@@ -211,6 +212,27 @@ def release_json(version, tag, zip_path, tools):
     return json.dumps(rel, indent=2) + "\n"
 
 
+def write_card(out, files, version, meta):
+    """Put @files in card/ (@out) with its SHA256SUMS.txt, VERSION.txt and RELEASE.json (@meta)."""
+    for n in OPTIONAL:                      # a splash left from an earlier release must not linger
+        if n not in files and (out / n).is_file():
+            (out / n).unlink()
+    if (out / APPS).is_dir():               # nor an app this release does not have
+        for p in (out / APPS).iterdir():
+            if p.is_file() and APPS + p.name not in files:
+                p.unlink()
+    for n, data in files.items():
+        p = out / n
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(p)
+    sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files.items())
+    (out / "SHA256SUMS.txt").write_text(sums, newline="\n")
+    (out / "VERSION.txt").write_text(version + "\n", newline="\n")
+    (out / "RELEASE.json").write_text(meta, newline="\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("zip", help="a release zip from firmware/tools/make_release.py")
@@ -241,23 +263,7 @@ def main(argv=None):
     except (ValueError, OSError, zipfile.BadZipFile) as e:
         print("site_card: refused, nothing written:\n  %s" % e, file=sys.stderr)
         return 2
-    for n in OPTIONAL:                      # a splash left from an earlier release must not linger
-        if n not in files and (out / n).is_file():
-            (out / n).unlink()
-    if (out / APPS).is_dir():               # nor an app this release does not have
-        for p in (out / APPS).iterdir():
-            if p.is_file() and APPS + p.name not in files:
-                p.unlink()
-    for n, data in files.items():
-        p = out / n
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".part")
-        tmp.write_bytes(data)
-        tmp.replace(p)
-    sums = "".join("%s  %s\n" % (hashlib.sha256(d).hexdigest(), n) for n, d in files.items())
-    (out / "SHA256SUMS.txt").write_text(sums, newline="\n")
-    (out / "VERSION.txt").write_text(version + "\n", newline="\n")
-    (out / "RELEASE.json").write_text(meta, newline="\n")
+    write_card(out, files, version, meta)
     print("site_card: ShackBox %s into %s" % (version, out))
     for n, d in files.items():
         print("  %-24s %9d bytes" % (n, len(d)))
