@@ -3140,8 +3140,25 @@ build). **TX** sends a typed line once Transmit is ON (**Transmit: bench only**)
 DIGITAL > SSTV: SSTV picture receive in Martin, Scottie, Robot 36/72 and PD.
 **SAVE**, **AUTO SAVE**, **CLEAR**, **VIEW** (the saved pictures, in
 `\SHACKBOX\SSTV\`). The radio in USB, LSB or FM. **SEND** sends the picture shown: USB only, with Transmit ON (**Transmit: bench only**). Status: Martin: **Tested on the radio** (the page;
-earlier build); the other modes: **PC-tested, radio check pending**; none yet checked on a real SSTV signal.
+earlier build); the other modes: **PC-tested, radio check pending**. On the air so far: part of one Robot 36 picture from the ISS; the other modes not yet.
 A card app (`SSTV.BIN`): save a picture you want before EXIT.
+
+**Fades** (an ISS pass, for example). When the signal goes, the picture goes
+on: the page says NO SIGNAL, and the lost lines show the noise that was heard.
+When the signal comes back, its lines are in their right place. The picture
+ends at its normal length. It is called lost only when the signal never came
+back. AUTO SAVE makes one file of it, at its end. A new picture that starts in
+the fade ends the old one. If nothing but the start of a picture was heard,
+the page gives it up after a few lines and listens again.
+
+**Joined late.** When you missed the start, the page finds the mode from the
+sync pulses, in one to five seconds with a good signal. The picture
+then starts at the top of the page with the line that comes next, and the page
+says "Joined late". The seconds left are the most it can take:
+after the real end of the picture, noise fills the rest. Martin M3 and
+M4 and Scottie S3 and S4 are not received. **CLEAR** in the middle of a picture
+does the same: the rest comes as a picture joined late. PC-tested with made-up
+signals, not yet on a radio.
 
 #### JS8
 

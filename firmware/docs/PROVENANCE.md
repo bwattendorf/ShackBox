@@ -193,7 +193,14 @@ the test-only encoders that check it.
   69 ms. The paper gives no width for the Robot modes; 320 pixels a line is
   our choice. Not from it, our own: Robot 36's lines counted even from the
   first after the VIS; the separators' tones are sent by the test encoder
-  but not used by the receiver (it goes by the line's count).
+  but not used by the receiver (it goes by the line's count), except to
+  tell even from odd in a picture joined late (2027-01-02).
+- **Going on through fades, joining late (2027-01-02, #298):** our own
+  design, from the same timings: a least-squares line through the syncs
+  heard, and runs of syncs of a mode's length and spacing. No other
+  program's method or source was looked at. Checked by
+  `src/tests/test_sstv_fade.c` with made-up signals (noise, fades, sample
+  clocks 200 ppm off) and made-up noise, speech-like sound and data.
 - **Licence / terms:** the paper says it presents the specifications "for
   use or publication by anyone who finds them useful". Facts and numbers
   only are used; no text or code from it, or from any SSTV program, was
@@ -204,8 +211,8 @@ the test-only encoders that check it.
   `sstv_pd.c` were computed by a short script from their formulas (given
   in the comments); nothing else is external.
 - **Checked against:** only our own encoders in the tests, written from the
-  same paper. Not against another SSTV program, a recording, or a station
-  on the air.
+  same paper. Not against another SSTV program. On the air: part of one
+  Robot 36 picture from the ISS was received; the other modes not yet.
 
 ## Time zones (`src/app/tz_tab.c`, `src/app/tz.c`)
 
