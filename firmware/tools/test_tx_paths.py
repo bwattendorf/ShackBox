@@ -3329,16 +3329,59 @@ def main():
     on = [str(f.relative_to(root)) for d in ("app", "apps", "rtos", "remote", "wifi", "drivers", "ui") for f in (root / d).rglob("*.c")
           for _ in re.findall(r"\bhotspot_live_start\b", strip_comments(f.read_text(errors="replace")))]
     ok(sorted(on) == ["app/hotspot.c", "app/hs_live_ui.c"], "hotspot_live_start(): called in one place, LIVE's page (%s)" % on)
-    need_b = body(lp, "hsl_need")
-    at = [need_b.find(w) for w in ("r->started != 1", "r->scout", "r->ptt_taken", "!r->call_ok", "hs_set_cfg(s, 1, r->unlocked, &c)", "hs_route_net(&c)",
-                                   "r->enabled != 1", "!s->hsx_rx_hz", "r->lacks & HSM_BIT(m)", "r->takes(")]
-    ok(-1 not in at and at == sorted(at) and need_b.count("HSL_OK") == 1,
-       "hsl_need(): all of the task, Scout, the PTT, the call, the route and its lock, Transmit ON, FREQ, who we are, the radio (%s)" % at)
+    # START's checks, word for word: nothing left out, nothing said for the
+    # radio that was not asked of it, and a reason is never turned into OK
+    ok(squeeze(body(lp, "hsl_need")) ==
+       ('{ struct hs_cfg c; int why, m; *sub = 0; if (r->started != 1) return HSL_N_TASK; if (r->scout) '
+        'return HSL_N_SCOUT; if (r->ptt_taken) return HSL_N_PTT; if (!r->call_ok) return HSL_N_CALL; '
+        'hs_set_cfg(s, 1, r->unlocked, &c); c.relay = c.rf_tx = 1; c.fm_unlocked = r->fm_unlocked == 1; if '
+        '((why = hs_route_net(&c).why) != HSW_OK) { *sub = why; return HSL_N_ROUTE; } if (r->enabled != 1) '
+        'return HSL_N_TX_OFF; if (!s->hsx_rx_hz) return HSL_N_FREQ; if ((why = r->shut(hsl_radio_mode(s, '
+        'r->n96), s->hsx_rx_hz)) != 0) { *sub = why; return HSL_N_BAND; } m = hs_set_tx_mode(s); if (r->lacks '
+        '& HSM_BIT(m)) { *sub = m; return HSL_N_ID; } return r->takes(hsl_radio_mode(s, r->n96), '
+        's->hsx_rx_hz) ? HSL_OK : HSL_N_TUNE; }'),
+       "hsl_need(): all of the task, Scout, the PTT, the call, the route and its lock, Transmit ON, FREQ, the band plan, who we are, the radio")
+    mi = squeeze(body(lv, "missing"))
+    ok(mi.startswith(
+       '{ static const uint16_t id[HSM_N] = { STR_MENU_MY_CALL, STR_MENU_DMR_ID, STR_MENU_MY_CALL, '
+       'STR_MENU_P25_ID, STR_MENU_NXDN_ID, STR_MENU_MY_CALL }; char call[STATION_CALL_MAX + 1], f[16]; '
+       'struct hsl_radio r; int sub, n; memset(&r, 0, sizeof r); r.enabled = tx_guard_enabled() == '
+       'TXG_ENABLE_ON; r.unlocked = hotspot_tx_unlocked() == 1; r.fm_unlocked = hotspot_fm_unlocked() == 1; '
+       'r.started = u->s.started == 1; r.scout = scout_run_running() != 0; r.ptt_taken = na_owner() != '
+       'NA_NONE; r.call_ok = !station_call(s->ft8_call, call, sizeof call); r.lacks = '
+       '(uint8_t)(hs_air_lacks(s->my_call, s->dmr_id, s->nxdn_id, s->p25_id) | (r.call_ok ? 0 : '
+       'HSM_BIT(HSM_FM))); r.n96 = radio.mode == RADIO_NXDN96; r.takes = takes; r.shut = shut; n = '
+       'hsl_need(s, &r, &sub); t[0] = 0;'),
+       "hs_live_ui.c missing(): what the radio says, each asked of it")
+    mi = mi[mi.find("switch (n)"):]
+    ok(mi.endswith("} return n; }") and len(re.findall(r"\b(return|n =|r\.\w+ =|HSL_OK)", mi)) == 1,
+       "hs_live_ui.c missing(): then the reason into words alone")
+    ok(squeeze(body(lv, "takes")) == "{ return radio_can_tune(hz) && radio_mode_ok(mode, hz); }" and
+       squeeze(body(lv, "shut")) == "{ return tx_guard_freq(hz, mode, 0); }",
+       "hs_live_ui.c takes(), shut(): the radio's and tx_guard's own words")
+    # RELAY and RF TX: the page's one way to them turns them off
+    ok(squeeze(body(lv, "put_switches")) == "{ (void)arg; return hsl_air_off(s); }", "hs_live_ui.c put_switches(): off, and nothing after it")
+    ok(squeeze(body(lv, "air_off")) ==
+       ('{ uint8_t relay, rf_tx; hotspot_live_stop(); settings_update(put_switches, 0); '
+        'SETTINGS_FIELD(hsx_relay, &relay); SETTINGS_FIELD(hsx_rf_tx, &rf_tx); return relay || rf_tx ? -1 : '
+        '0; }'), "hs_live_ui.c air_off()")
+    ok(len(re.findall(r"\bhsx_(?:rf_tx|relay)\b", lv)) == 2 and len(re.findall(r"\bhsx_(?:rf_tx|relay)\b", body(lv, "air_off"))) == 2 and
+       not re.search(r"\bhs_set_(next|type)\w*\(", lv), "hs_live_ui.c: the saved RELAY and RF TX are written nowhere else, and never ON")
+    ok(not re.search(r"hsx_(rf_tx|relay)\s*([|^+]?=)(?!=)", lp.replace(body(lp, "hsl_air_off"), "")) and
+       not re.search(r"&\s*s->hsx_(rf_tx|relay)", lp), "hs_live.c: written by hsl_air_off() alone")
+    ok(len(re.findall(r"\bsettings_set\b", lv)) == 1 and "settings_set(&s);" in body(lv, "on_fav") and
+       re.findall(r"\bsettings_update\b[^;]*;", lv) == ["settings_update(put_switches, 0);"] and
+       not re.search(r"\b(settings_(?!set\b|get\b|update\b)\w+|SETTINGS_(?!FIELD\b)\w+)\s*\(", lv),
+       "hs_live_ui.c: the settings written in two places, a saved setup's network and the switches off")
     st = body(lv, "on_start")
-    at = [st.find(w) for w in ("missing(&s, ", "if (r == HSL_OK)", "tune_hotspot(&s)", "if (r)", "nt_set_on(0);",
-                               "hotspot_live_start()")]
-    ok(-1 not in at and at == sorted(at) and re.search(r"if \(r\)\s*return;", st) is not None,
-       "hs_live_ui.c on_start(): looked at again, the radio there, the PTT the radio's, then LINK with RF TX (%s)" % at)
+    ok(squeeze(st) ==
+       ('{ struct settings s; char t[HSL_ASKED]; int r; (void)e; settings_get(&s); hsl_asked(&s, t, sizeof '
+        't); if (strcmp(t, u->asked)) { memset(&s, 0, sizeof s); ask_open(); return; } r = missing(&s, t, '
+        'sizeof t); if (r == HSL_OK) r = tune_hotspot(&s) ? -1 : 0; else menu_ui_note(t); memset(&s, 0, '
+        'sizeof s); if (r) return; ask_close(); nt_set_on(0); if (hotspot_live_start()) '
+        'menu_ui_note(tr(STR_HOTSPOT_COULD_NOT_START_NO)); u->shown = 0; }'),
+       "hs_live_ui.c on_start(): what was shown still so, all looked at again, the radio there, the PTT the radio's, then LINK with RF TX")
+    ok("hotspot_live_start" in st and len(re.findall(r"\bhotspot_live_start\b", lv)) == 1, "hs_live_ui.c: RELAY and RF TX on by START alone")
     ok(len(re.findall(r"\bon_start\b", lv)) == 2 and len(re.findall(r"\bask_open\(", lv)) == 4 and "static void ask_open(void);" in lv and
        "ask_open();" in body(lv, "on_mode"),
        "hs_live_ui.c: START is the key of the question alone, which the HOTSPOT key asks, or START again")
@@ -3373,7 +3416,8 @@ def main():
     for fn in ("hs_live_ui_open", "hs_live_ui_update", "rows_read", "on_last", "on_map", "texts"):
         ok(not re.search(r"\b(hotspot_link|nt_set_on|hotspot_live_start|air_off|settings_(set|update)|radio_request|tune_hotspot|go_\w+|on_start|on_mode\()\b",
                          body(lv, fn)), "hs_live_ui.c %s(): turns nothing on" % fn)
-    ok("settings_" not in body(strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace")), "on_live"),
+    ok(squeeze(body(strip_comments((root / "app/hotspot_ui.c").read_text(errors="replace")), "on_live")) ==
+       "{ (void)e; hs_live_ui_open(p.root, p.top, p.h); }",
        "hotspot_ui.c: the LIVE key only opens the page")
 
     # -- MENU > TOOLS > TUNER: locked, and no way out at all
